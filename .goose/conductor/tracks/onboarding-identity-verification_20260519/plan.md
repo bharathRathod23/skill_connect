@@ -248,7 +248,7 @@
 
 | Phase | Status | SHA |
 |---|---|---|
-| Phase 1 | pending | |
+| Phase 1 | verified | 92e5d8f |
 | Phase 2 | pending | |
 | Phase 3 | pending | |
 | Phase 4 | pending | |
