@@ -4,7 +4,7 @@ import pytest
 
 DB_DSN = os.environ.get(
     "SKILLCONNECT_TEST_DB_DSN",
-    "dbname=skillconnect_test host=localhost",
+    "dbname=skillconnect_test host=localhost port=5433 user=skillconnect password=skillconnect",
 )
 
 
