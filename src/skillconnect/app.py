@@ -25,6 +25,7 @@ from skillconnect.onboarding.auth_router import build_otp_router
 from skillconnect.onboarding.otp_store import InMemoryOTPStore, OTPStore
 from skillconnect.onboarding.sms import RealSMSGateway, SMSGateway
 from skillconnect.onboarding.user_repo import InMemoryUserRepo, UserRepo
+from skillconnect.onboarding.users_router import build_users_router
 
 
 def create_app(
@@ -40,6 +41,7 @@ def create_app(
     _users = user_repo if user_repo is not None else InMemoryUserRepo()
 
     app.include_router(build_otp_router(_sms, _otp, _users))
+    app.include_router(build_users_router(_users))
 
     return app
 
