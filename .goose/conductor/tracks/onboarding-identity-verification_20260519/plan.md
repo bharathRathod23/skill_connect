@@ -26,7 +26,7 @@
     `/request` (5 / 10 min / number) is enforced.
   - Evidence: `pytest tests/onboarding/test_otp_flow.py -k "issue or
     verify or ratelimit"` green; AC-001 / AC-002 OTP steps covered.
-- [~] **T1.3**: Role selection + toggle endpoint
+- [x] **T1.3**: Role selection + toggle endpoint (ca75f01)
   - Route: tdd-code
   - Job: Wire role capture into the OTP-verify response payload
     (`role` accepted on the verify request) and implement
