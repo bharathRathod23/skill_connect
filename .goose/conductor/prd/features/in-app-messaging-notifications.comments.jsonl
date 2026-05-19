@@ -1,0 +1,2 @@
+{"event": "evaluation_pass_marker", "pass_index": 1, "ts": "2026-05-18T18:15:48Z"}
+{"actor": "harness:cycle_prd:finalize:feature_prd", "content_sha": "e5e0e88f337f", "draft_id": "feature-prd:in-app-messaging-notifications", "event": "finalized", "reason": "user-approved finalization", "ts": "2026-05-18T18:16:04Z"}

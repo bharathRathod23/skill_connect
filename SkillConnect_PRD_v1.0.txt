@@ -1,0 +1,609 @@
+PRODUCT REQUIREMENTS DOCUMENT
+SkillConnect
+A Two-Sided Marketplace for Skills & Experiences
+
+
+Version
+1.0 — Initial Release
+
+Date
+May 2026
+
+Author
+Bharath Vittal
+
+Status
+Draft — Ready for Review
+
+Target Launch
+Q1 2027
+
+EXECUTIVE SUMMARY
+
+
+SkillConnect is a pan-India, mobile-first marketplace that connects individuals who possess everyday skills — cooking, singing, salon services, fitness coaching, music lessons, and more — with people who want to hire them for fixed-duration, pay-per-session engagements. The platform enables skill sellers to set their own rates, manage their calendar, and grow a freelance income, while giving buyers a trusted, searchable, and seamless booking experience.
+
+
+
+Table of Contents
+
+
+
+1. Product Overview
+1.1 Vision
+SkillConnect envisions a future where every skilled individual in India — regardless of formal credentials — can earn a dignified income by sharing their expertise, and where anyone in need of a skill can find, verify, and book the right person within minutes.
+
+1.2 Problem Statement
+India has hundreds of millions of skilled individuals whose capabilities remain underutilised because there is no structured channel to monetise them. Simultaneously, consumers lack a trusted, convenient way to hire local talent for personal or home-based skill sessions — whether they want a professional to cook a dinner for guests, teach their child to sing, or give a hair treatment at home.
+
+Key Pain Points
+
+
+	•	Skilled individuals have no easy platform to market their services at a fair price.
+	•	Buyers have no reliable way to discover, vet, or book local talent.
+	•	Transactions are informal, cash-heavy, and lack consumer protection.
+	•	There is no standardised pricing, scheduling, or review mechanism.
+
+1.3 Opportunity
+The Indian gig economy is projected to reach $455 billion by 2030 (NASSCOM). Lifestyle and personal-service spending is growing fastest in Tier 2 and Tier 3 cities as disposable income rises. No dominant marketplace has emerged specifically for time-boxed, skill-based sessions in the personal services category.
+
+1.4 Product Mission
+Mission Statement
+To be the most trusted platform for discovering and booking skilled individuals across India — empowering sellers to earn more and buyers to live better.
+
+
+2. Goals & Success Metrics
+2.1 Business Goals
+	•	Achieve 10,000 active skill sellers listed on the platform within 6 months of launch.
+	•	Facilitate 50,000 completed booking sessions within the first 12 months.
+	•	Reach INR 5 Crore in Gross Merchandise Value (GMV) by end of Year 1.
+	•	Achieve net revenue (platform commissions + seller subscriptions) break-even by Month 18.
+	•	Maintain a Net Promoter Score (NPS) of 50+ from both buyer and seller cohorts.
+
+2.2 Key Performance Indicators (KPIs)
+
+KPI
+Target (12 months post-launch)
+Registered Sellers
+25,000+
+Active Sellers (completed 1+ booking)
+10,000+
+Registered Buyers
+1,00,000+
+Monthly Active Users (MAU)
+30,000+
+Booking Conversion Rate
+> 25%
+Repeat Booking Rate (buyer)
+> 40%
+Average Session Value
+INR 800 – 1,200
+Gross Merchandise Value (GMV)
+INR 5 Crore
+App Store Rating
+> 4.3 / 5
+Seller NPS
+> 50
+Buyer NPS
+> 55
+
+
+3. Target Users & Personas
+3.1 User Segments
+SkillConnect serves two primary user types — Sellers (supply side) and Buyers (demand side) — plus a platform Administrator.
+
+3.2 Seller Personas
+Persona S1 — Priya, the Home Chef (Tier 2 City)
+
+Age & Location
+34, Nashik, Maharashtra
+Skill
+South Indian & Maharashtrian cooking
+Motivation
+Earn supplementary income; currently a homemaker
+Tech Comfort
+Moderate — uses WhatsApp and YouTube daily
+Goal on Platform
+List 2-hour cooking sessions at INR 1,000/session
+Pain Point
+Has no way to find customers beyond word-of-mouth
+
+Persona S2 — Arjun, the Fitness Trainer
+
+Age & Location
+27, Bengaluru, Karnataka
+Skill
+Personal fitness training & yoga
+Motivation
+Build clientele beyond gym; earn between regular sessions
+Tech Comfort
+High — active on Instagram and fitness apps
+Goal on Platform
+Offer 1-hour training sessions at INR 500–800
+Pain Point
+Spends too much time on WhatsApp scheduling clients
+
+Persona S3 — Fatima, Salon & Beauty Professional
+
+Age & Location
+29, Lucknow, Uttar Pradesh
+Skill
+Hair, skin, and bridal make-up
+Motivation
+Expand home-visit service beyond existing clients
+Tech Comfort
+Low-moderate; prefers voice-based interfaces
+Goal on Platform
+Home-visit sessions at INR 600–2,000 depending on service
+Pain Point
+No trusted channel; safety concerns for home visits
+
+3.3 Buyer Personas
+Persona B1 — Rohan, the Busy Professional
+
+Age & Location
+31, Hyderabad, Telangana
+Need
+Wants a cooking session for a dinner party
+Motivation
+Convenience and quality without restaurant prices
+Tech Comfort
+High — uses Swiggy, Zomato, Urban Company daily
+Decision Driver
+Reviews, ratings, and real photos of past work
+Pain Point
+Cannot find trusted home chefs through existing apps
+
+Persona B2 — Kavitha, Parent of a Child Learning Music
+
+Age & Location
+42, Coimbatore, Tamil Nadu
+Need
+Weekly vocal / carnatic music lessons for her 10-year-old
+Motivation
+Local teacher, flexible timing, lower cost than institutes
+Tech Comfort
+Moderate — uses Google Pay and Amazon
+Decision Driver
+Verified credentials and background check badge
+Pain Point
+Local teachers are hard to discover and vet
+
+
+4. Scope & Platform Overview
+4.1 Platform Architecture
+SkillConnect is a three-sided platform consisting of:
+	•	Seller App / Web — for skill providers to list, manage, and fulfil bookings.
+	•	Buyer App / Web — for consumers to discover, book, pay, and review sessions.
+	•	Admin Dashboard — for operations, trust & safety, dispute resolution, and analytics.
+
+4.2 Supported Platforms
+
+Platform
+Notes
+Android App (v8+)
+Primary platform — highest India market share; launch in parallel with iOS
+iOS App (v15+)
+Launch simultaneously with Android
+Progressive Web App (PWA)
+Browser-based fallback for desktop users and low-end devices
+Language Support
+English + Hindi at launch; Tamil, Telugu, Kannada, Marathi by v1.2
+
+
+5. Feature Requirements
+Features are prioritised using the MoSCoW framework: P0 (Must Have), P1 (Should Have), P2 (Could Have).
+
+5.1 Onboarding & Authentication
+
+Feature
+Description
+Priority
+Phone OTP Login
+Passwordless login via SMS OTP for both buyers and sellers (India mobile numbers)
+P0 - Must
+Google / Apple SSO
+Single sign-on via Google and Apple accounts
+P1 - Should
+Role Selection
+User selects 'I want to sell a skill' or 'I want to book a service' at sign-up; can toggle later
+P0 - Must
+Seller Profile Creation
+Name, photo, bio, location (city/area), skill categories, years of experience, languages spoken
+P0 - Must
+KYC Verification
+Aadhaar-based identity verification via DigiLocker API for trust badge
+P0 - Must
+Background Check Badge
+Optional third-party background verification (e.g., AuthBridge); shown as a trust badge
+P1 - Should
+Buyer Profile
+Name, photo, location, saved addresses, payment methods
+P0 - Must
+
+5.2 Skill Listing & Discovery
+
+Feature
+Description
+Priority
+Create a Listing
+Seller creates a service listing: title, description, skill category, duration options, price, location type (at buyer's home / seller's location / online)
+P0 - Must
+Category Taxonomy
+Predefined categories: Cooking, Fitness, Beauty & Salon, Music & Dance, Academic Tutoring, Photography, Craft & Hobby, Other
+P0 - Must
+Search & Filters
+Search by keyword, category, city/area, price range, duration, rating, availability, language
+P0 - Must
+AI-Powered Recommendations
+Personalised listing recommendations based on search history and booking patterns
+P2 - Could
+Geolocation-Based Discovery
+Show nearby sellers sorted by distance on map view
+P1 - Should
+Portfolio / Gallery
+Sellers upload up to 10 photos or 2-minute video clips as work samples
+P0 - Must
+Listing Preview
+Sellers can preview how their listing looks to buyers before publishing
+P1 - Should
+
+5.3 Booking & Scheduling
+
+Feature
+Description
+Priority
+Availability Calendar
+Sellers define weekly recurring availability slots; blocked dates for personal time off
+P0 - Must
+Instant Booking
+Buyer selects a slot and books instantly without seller approval if seller opts in
+P0 - Must
+Request to Book
+Buyer sends a request; seller approves or declines within 24 hours
+P0 - Must
+Booking Confirmation
+Automated SMS + push notification to buyer and seller on confirmation
+P0 - Must
+Session Details Page
+Shows address, date, time, seller contact, session notes, cancellation policy
+P0 - Must
+Rescheduling
+Buyer or seller can request reschedule up to 12 hours before session; requires counter-party agreement
+P1 - Should
+Recurring Bookings
+Buyer books a repeating weekly or bi-weekly session in one flow
+P1 - Should
+Group Bookings
+Seller can enable group sessions with a max participant count (e.g., cooking class for 6)
+P2 - Could
+
+5.4 Payments
+
+Feature
+Description
+Priority
+UPI Payment
+Primary payment method via UPI (Google Pay, PhonePe, Paytm, BHIM) integrated through Razorpay
+P0 - Must
+Credit / Debit Card
+Visa, Mastercard, RuPay card payments through Razorpay
+P0 - Must
+Net Banking
+All major Indian bank net banking options
+P1 - Should
+Wallet / Pay Later
+Paytm Wallet, Amazon Pay, and BNPL options (e.g., Simpl, LazyPay)
+P2 - Could
+Escrow Hold
+Payment held in escrow until session is completed; auto-released after 24 hours post-session
+P0 - Must
+Seller Payout
+Seller receives payment to bank account or UPI within 2–3 business days; weekly batch payout option
+P0 - Must
+GST Invoicing
+Auto-generated GST-compliant invoice for every transaction
+P0 - Must
+Tipping
+Buyer can add an optional tip post-session
+P2 - Could
+Refund Management
+Automated refunds within 5–7 business days for cancellations meeting refund policy
+P0 - Must
+
+5.5 In-App Messaging & Communication
+
+Feature
+Description
+Priority
+Buyer-Seller Chat
+In-app text messaging between buyer and seller post-booking for session coordination
+P0 - Must
+Media Sharing
+Share photos, voice notes, and documents (e.g., recipes, exercise plans) in chat
+P1 - Should
+Message Masking
+Phone numbers and personal contact details masked in chat; never exposed in plain text
+P0 - Must
+Automated Reminders
+Push + SMS reminder 24 hours and 1 hour before session
+P0 - Must
+Post-Session Summary
+Automated message sent to buyer after session with invoice and review prompt
+P0 - Must
+
+5.6 Ratings & Reviews
+
+Feature
+Description
+Priority
+Two-Way Rating
+Both buyer and seller rate each other after a completed session (1–5 stars)
+P0 - Must
+Written Review
+Optional text review (max 500 characters) published on listing page
+P0 - Must
+Photo Reviews
+Buyers can attach up to 3 photos to their review
+P1 - Should
+Review Moderation
+Automated profanity filter + human review queue for flagged reviews
+P0 - Must
+Seller Response
+Seller can post a public reply to any review
+P1 - Should
+Rating Display
+Average rating and total review count displayed prominently on listing and search results
+P0 - Must
+
+5.7 Trust & Safety
+
+Feature
+Description
+Priority
+Identity Verification Badge
+Blue tick shown on seller profile after Aadhaar KYC is cleared
+P0 - Must
+Report & Flag
+Buyers and sellers can report inappropriate behaviour, fraudulent listings, or safety concerns
+P0 - Must
+SOS Feature
+Emergency button in session screen that sends buyer/seller location to a registered emergency contact and platform operations
+P1 - Should
+Content Moderation
+All listing photos and portfolio uploads scanned by AI for inappropriate content before going live
+P0 - Must
+Seller Strike System
+3-strike system: warning → temporary suspension → permanent ban for policy violations
+P0 - Must
+Dispute Resolution
+In-app dispute flow where both parties submit evidence; resolved by ops team within 72 hours
+P0 - Must
+
+5.8 Revenue Features
+
+Feature
+Description
+Priority
+Platform Commission
+10–15% deducted from each booking payment before seller payout; configurable by category
+P0 - Must
+Seller Subscription Plans
+Free Tier (5 active listings) and Pro Tier (unlimited listings, priority placement, analytics) at INR 299/month
+P0 - Must
+Featured Listing Boost
+Seller pays INR 99–499 to boost a specific listing to the top of search results for 7 or 14 days
+P1 - Should
+Seller Analytics Dashboard
+Views, conversion rate, earnings, repeat buyer rate — available to Pro subscribers
+P1 - Should
+
+
+6. Non-Functional Requirements
+6.1 Performance
+	•	App launch time: < 2 seconds on a mid-range Android device on 4G.
+	•	Search results load: < 1.5 seconds for up to 100 results.
+	•	Payment processing response: < 3 seconds end-to-end.
+	•	99.9% uptime SLA (excluding planned maintenance).
+
+6.2 Security & Compliance
+	•	All data encrypted in transit (TLS 1.3) and at rest (AES-256).
+	•	PCI-DSS compliant payment handling via Razorpay (no raw card data stored on SkillConnect servers).
+	•	DPDP Act 2023 (India) compliant: explicit consent for data collection, right to erasure, data minimisation.
+	•	Aadhaar data handled in compliance with UIDAI guidelines; no Aadhaar numbers stored post-KYC.
+	•	OWASP Top 10 vulnerability mitigations implemented before launch.
+
+6.3 Scalability
+	•	Microservices architecture to allow independent scaling of search, booking, payment, and messaging services.
+	•	Platform must handle 10,000 concurrent users at launch and scale to 1,00,000 by end of Year 1.
+	•	CDN-delivered static assets for fast load times across Tier 2 and Tier 3 cities on 3G / 4G.
+
+6.4 Accessibility & Localisation
+	•	WCAG 2.1 AA accessibility compliance for web and mobile.
+	•	Minimum font size 16sp on mobile; high-contrast mode support.
+	•	Voice search support in Hindi and English for low-literacy users.
+	•	Right-to-left layout preparation for potential Urdu support in future.
+
+
+7. Key User Flows
+7.1 Seller Onboarding Flow
+	•	Download app / visit web → Tap 'Sell a Skill'
+	•	Enter mobile number → Verify via OTP
+	•	Complete profile: name, photo, city, bio
+	•	Select skill category and sub-skills
+	•	Create first listing: title, description, photos, duration, price, location type
+	•	Set weekly availability calendar
+	•	Submit Aadhaar for KYC (optional background check)
+	•	Listing goes live — seller receives first notification
+
+7.2 Buyer Booking Flow
+	•	Open app / web → Search by keyword or browse category
+	•	Filter by city, price, rating, availability, language
+	•	Open listing → View portfolio, reviews, seller profile
+	•	Select date + time slot from seller's availability
+	•	Choose session location (buyer's home / seller's location / online)
+	•	Review booking summary → Apply coupon (if any)
+	•	Pay via UPI / Card → Payment held in escrow
+	•	Receive confirmation SMS + push notification
+	•	In-app chat opens with seller for session coordination
+	•	Attend session → Rate & review → Seller payout released
+
+7.3 Cancellation & Refund Flow
+The following cancellation policy applies to all bookings:
+
+Cancellation Timing
+Refund to Buyer
+> 48 hours before session
+100% refund
+24–48 hours before session
+75% refund
+12–24 hours before session
+50% refund
+< 12 hours before session
+No refund (unless seller cancels)
+Seller cancels (any time)
+100% refund + INR 50 buyer coupon
+
+
+8. Revenue Model
+8.1 Revenue Streams
+
+Revenue Stream
+Details
+Transaction Commission (Primary)
+12% of booking value deducted before seller payout. Reduces to 8% for sellers on Pro subscription.
+Pro Seller Subscription
+INR 299/month or INR 2,499/year. Includes unlimited listings, reduced commission (8%), analytics dashboard, and priority search placement.
+Featured Listing Boost
+INR 99 (7-day) or INR 199 (14-day) per listing. Appears in 'Sponsored' row at top of relevant search.
+Enterprise / Corporate Bookings
+B2B channel: companies book skills for team events (cooking class, music session). Fixed package pricing; 18–20% commission.
+
+8.2 Unit Economics
+
+Metric
+Estimate
+Average Session Value (ASV)
+INR 900
+Platform Take Rate
+12% = INR 108 per session
+Payment Gateway Cost (Razorpay)
+~2% = INR 18 per session
+Net Revenue per Session
+INR 90 per session
+Customer Acquisition Cost (CAC) — Buyer
+INR 150 (target)
+Customer Acquisition Cost (CAC) — Seller
+INR 300 (target)
+Buyer Lifetime Value (LTV)
+INR 900 (10 sessions avg over 12 months)
+LTV / CAC Ratio
+6x (healthy threshold: > 3x)
+
+
+9. Product Roadmap
+
+Phase
+Timeline
+Key Features
+Success Metric
+Phase 1 — MVP
+Month 1–4
+Seller onboarding, KYC, skill listing, search & filters, instant booking, UPI & card payments, escrow, in-app chat, ratings & reviews, admin dashboard
+500 sellers live, 2,000 bookings
+Phase 2 — Growth
+Month 5–8
+Recurring bookings, geolocation map view, featured listings, seller analytics, iOS & Android app store optimization, referral programme, Tier 2/3 city push
+5,000 sellers, 20,000 bookings
+Phase 3 — Scale
+Month 9–12
+Regional language support (Hindi, Tamil, Telugu, Kannada, Marathi), group bookings, B2B/corporate channel, BNPL payments, SOS safety feature, background verification badge
+15,000 sellers, 50,000 bookings, INR 5 Cr GMV
+Phase 4 — Expansion
+Month 13–18
+AI-powered recommendations, video consultation for remote skills, seller training academy, gift cards, loyalty rewards programme, potential South-East Asia expansion
+Break-even, NPS > 55
+
+
+10. Risks & Mitigations
+
+Risk
+Severity
+Mitigation Strategy
+Low seller supply at launch
+High
+Seed program: onboard 200 verified sellers in 3 cities before public launch via direct outreach and influencer partnerships
+Trust & safety incidents (home-visit sessions)
+High
+Mandatory KYC, SOS button, two-way rating, seller strike system, and dedicated safety ops team with 24/7 incident line
+Payment fraud or chargebacks
+Medium
+Escrow model, Razorpay fraud detection, 24-hour payout delay post-session completion
+Low conversion from browse to booking
+Medium
+A/B test listing layout, prominent trust badges, free first-session guarantee (promo), in-app reviews as social proof
+Competition from Urban Company / Sulekha
+Medium
+Differentiate on skill diversity (non-home-services like cooking classes, music, dance), community features, seller-first economics
+Regulatory (gig worker classification, GST compliance)
+Low-Medium
+Engage legal counsel; issue GST invoices; monitor DPDP Act 2023 compliance; treat sellers as independent contractors
+
+
+11. Open Questions & Decisions Pending
+	•	Should the platform allow sellers to accept bookings via WhatsApp as a fallback for low-tech users?
+	•	Will the platform support physical product add-ons (e.g., chef brings ingredients — price included vs. extra)?
+	•	What is the ceiling on session price — should there be a cap (e.g., INR 10,000) for consumer protection?
+	•	Do we build a proprietary background verification product or exclusively white-label AuthBridge / IDfy?
+	•	Should there be a 'SkillConnect Academy' where new sellers can get training and certification to raise their listing quality?
+	•	What is the go-to-market city priority — start in 3 metros or test in 1 Tier 2 city first?
+
+12. Appendix
+12.1 Glossary
+
+Term
+Definition
+Seller
+Individual who lists and delivers a skill-based session on the platform
+Buyer
+Individual who discovers, books, and pays for a session
+Listing
+A seller's published service offering (skill, price, duration, availability)
+Session
+A single completed booking engagement between buyer and seller
+Escrow
+Temporary hold of buyer's payment by the platform until session is completed
+GMV
+Gross Merchandise Value — total value of all completed booking transactions
+KYC
+Know Your Customer — identity verification process using Aadhaar
+NPS
+Net Promoter Score — measure of user satisfaction and likelihood to recommend
+MoSCoW
+Prioritisation framework: Must, Should, Could, Won't have
+CAC
+Customer Acquisition Cost
+LTV
+Lifetime Value of a customer
+PWA
+Progressive Web App — a web app that behaves like a native mobile app
+
+12.2 Referenced Documents
+	•	India DPDP Act 2023 — Digital Personal Data Protection Act
+	•	UIDAI Aadhaar API Documentation — https://uidai.gov.in
+	•	Razorpay Payment Gateway Documentation — https://razorpay.com/docs
+	•	NASSCOM India Gig Economy Report 2024
+	•	WCAG 2.1 Accessibility Guidelines — https://www.w3.org/WAI/WCAG21
+
+12.3 Revision History
+
+Version
+Date
+Author
+Summary
+v1.0
+May 2026
+Bharath Vittal
+Initial PRD — all sections complete; ready for stakeholder review
+
+— End of Document —

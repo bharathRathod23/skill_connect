@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "description": "Portable Conductor workflow settings. Do not put secrets or machine-specific auth paths in this file.",
+  "tiers": {
+    "Tier1": {
+      "description": "Smartest/highest-judgment model tier for conductor control, planning review, final track evaluation, and hard recovery."
+    },
+    "Tier2": {
+      "description": "Balanced midlevel model tier for normal builder, tester, setup, and context work."
+    },
+    "Tier3": {
+      "description": "Fastest/cheapest model tier for small read-only checks and task-level evaluator passes."
+    }
+  },
+  "model_profiles": {
+    "claude-opus-4-7": {
+      "tier": "Tier1",
+      "provider": "claude-acp",
+      "model_label": "claude-opus-4-7",
+      "command": {
+        "env": {
+          "ANTHROPIC_MODEL": "claude-opus-4-7"
+        },
+        "argv": ["goose", "run", "--provider", "claude-acp", "--recipe", "{recipe_path}", "--no-session"]
+      }
+    },
+    "claude-sonnet-4-6": {
+      "tier": "Tier2",
+      "provider": "claude-acp",
+      "model_label": "claude-sonnet-4-6",
+      "command": {
+        "env": {
+          "ANTHROPIC_MODEL": "claude-sonnet-4-6"
+        },
+        "argv": ["goose", "run", "--provider", "claude-acp", "--recipe", "{recipe_path}", "--no-session"]
+      }
+    },
+    "claude-haiku-4-5": {
+      "tier": "Tier3",
+      "provider": "claude-acp",
+      "model_label": "claude-haiku-4-5-20251001",
+      "command": {
+        "env": {
+          "ANTHROPIC_MODEL": "claude-haiku-4-5-20251001"
+        },
+        "argv": ["goose", "run", "--provider", "claude-acp", "--recipe", "{recipe_path}", "--no-session"]
+      }
+    },
+    "codex-gpt-5.5": {
+      "tier": "Tier1",
+      "provider": "codex-acp",
+      "model_label": "gpt-5.5",
+      "local_profile_ref": "codex-gpt-5.5",
+      "command": {
+        "env": {},
+        "argv": ["goose", "run", "--provider", "codex-acp", "--recipe", "{recipe_path}", "--no-session"]
+      }
+    },
+    "codex-gpt-5.4": {
+      "tier": "Tier2",
+      "provider": "codex-acp",
+      "model_label": "gpt-5.4",
+      "local_profile_ref": "codex-gpt-5.4",
+      "command": {
+        "env": {},
+        "argv": ["goose", "run", "--provider", "codex-acp", "--recipe", "{recipe_path}", "--no-session"]
+      }
+    }
+  },
+  "role_to_model_profile": {
+    "conductor_kernel": "claude-opus-4-7",
+    "planner": "claude-opus-4-7",
+    "plan_evaluator": "claude-opus-4-7",
+    "builder": "claude-sonnet-4-6",
+    "hard_builder": "codex-gpt-5.5",
+    "tester": "claude-sonnet-4-6",
+    "task_evaluator": "claude-haiku-4-5",
+    "track_evaluator": "claude-opus-4-7",
+    "status": "claude-haiku-4-5",
+    "setup": "claude-sonnet-4-6",
+    "context": "claude-sonnet-4-6",
+    "context_wizard": "claude-opus-4-7",
+    "prd_extract": "claude-opus-4-7",
+    "prd_evaluate": "claude-opus-4-7",
+    "prd_fill_suggest": "claude-opus-4-7",
+    "revert": "claude-opus-4-7"
+  },
+  "dispatch": {
+    "manifest_path": ".goose/conductor/dispatch-manifest.local.json",
+    "local_profile_dir": ".goose/conductor/provider-profiles.local",
+    "openrouter_enabled": false
+  }
+}

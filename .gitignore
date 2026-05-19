@@ -1,6 +1,41 @@
+# Python
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
 .pytest_cache/
 .coverage
 htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Flyway
+flyway.conf.local
+
+# Docker
+docker-compose.override.yml
+
+# IDE / Claude Code
+.idea/
+.vscode/
+.claude/
+*.swp
+*.swo
+.DS_Store
+
+# Conductor runtime (not project code)
+.goose/conductor/runs/
+.goose/conductor/dispatch-manifest.local.json
+.goose/conductor/provider-profiles.local/
+.goose/conductor/**/*.bak.*
+.goose/conductor/.track-create*.tmp/
