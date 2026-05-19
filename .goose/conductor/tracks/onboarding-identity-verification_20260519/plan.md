@@ -16,7 +16,7 @@
     migration drops the table.
   - Evidence: `pytest tests/onboarding/test_users_schema.py` green AND
     `flyway migrate && flyway undo` round-trips with no diff.
-- [ ] **T1.2**: SMS OTP issue + verify endpoints
+- [~] **T1.2**: SMS OTP issue + verify endpoints
   - Route: tdd-code
   - Job: Implement `POST /api/v1/auth/otp/request` and
     `POST /api/v1/auth/otp/verify` against a pluggable SMS-gateway client
