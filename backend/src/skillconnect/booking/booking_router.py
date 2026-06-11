@@ -1,0 +1,193 @@
+"""
+FastAPI router for bookings and seller availability.
+
+Endpoints
+---------
+PUT  /api/v1/availability/{seller_id}             — set seller weekly availability slots
+GET  /api/v1/availability/{seller_id}             — get seller availability slots
+POST /api/v1/bookings                             — create a booking
+GET  /api/v1/bookings/user/{user_id}              — list bookings for a user (buyer or seller)
+GET  /api/v1/bookings/{booking_id}                — get booking detail
+POST /api/v1/bookings/{booking_id}/respond        — seller approves or declines
+POST /api/v1/bookings/{booking_id}/cancel         — cancel a booking
+"""
+from __future__ import annotations
+
+from typing import Literal, Optional
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, field_validator
+
+from skillconnect.booking.booking_repo import AvailabilityRepo, BookingRepo
+from skillconnect.booking.models import BookingStatus, SessionLocation
+
+
+# ── request / response schemas ─────────────────────────────────────────────────
+
+class SlotBody(BaseModel):
+    weekday: int       # 0=Mon..6=Sun
+    start_time: str    # "HH:MM"
+    end_time: str      # "HH:MM"
+
+    @field_validator("weekday")
+    @classmethod
+    def valid_weekday(cls, v: int) -> int:
+        if v not in range(7):
+            raise ValueError("weekday must be 0–6")
+        return v
+
+
+class SetAvailabilityBody(BaseModel):
+    slots: list[SlotBody]
+
+
+class CreateBookingBody(BaseModel):
+    listing_id: str
+    buyer_id: str
+    seller_id: str
+    slot_date: str        # "YYYY-MM-DD"
+    slot_time: str        # "HH:MM"
+    duration_minutes: int
+    price_paise: int
+    session_location: SessionLocation
+    instant: bool = False
+    notes: str = ""
+
+    @field_validator("duration_minutes")
+    @classmethod
+    def positive_duration(cls, v: int) -> int:
+        if v <= 0:
+            raise ValueError("duration_minutes must be > 0")
+        return v
+
+    @field_validator("price_paise")
+    @classmethod
+    def positive_price(cls, v: int) -> int:
+        if v <= 0:
+            raise ValueError("price_paise must be > 0")
+        return v
+
+
+class RespondBody(BaseModel):
+    action: Literal["approve", "decline"]
+
+
+class CancelBody(BaseModel):
+    cancelled_by: str
+    reason: str = ""
+
+
+# ── helpers ────────────────────────────────────────────────────────────────────
+
+def _booking_response(booking) -> dict:
+    return {
+        "booking_id": booking.id,
+        "listing_id": booking.listing_id,
+        "buyer_id": booking.buyer_id,
+        "seller_id": booking.seller_id,
+        "slot_date": booking.slot_date,
+        "slot_time": booking.slot_time,
+        "duration_minutes": booking.duration_minutes,
+        "price_paise": booking.price_paise,
+        "session_location": booking.session_location,
+        "status": booking.status,
+        "instant": booking.instant,
+        "notes": booking.notes,
+        "cancellation_reason": booking.cancellation_reason,
+    }
+
+
+def _slot_response(slot) -> dict:
+    return {
+        "slot_id": slot.id,
+        "seller_id": slot.seller_id,
+        "weekday": slot.weekday,
+        "start_time": slot.start_time,
+        "end_time": slot.end_time,
+        "blocked_dates": slot.blocked_dates,
+    }
+
+
+# ── router factory ─────────────────────────────────────────────────────────────
+
+def build_booking_router(
+    booking_repo: BookingRepo,
+    availability_repo: AvailabilityRepo,
+) -> APIRouter:
+    router = APIRouter(tags=["bookings"])
+
+    # ── availability ───────────────────────────────────────────────────────────
+
+    @router.put("/api/v1/availability/{seller_id}")
+    def set_availability(seller_id: str, body: SetAvailabilityBody):
+        slots = availability_repo.set_slots(
+            seller_id,
+            [s.model_dump() for s in body.slots],
+        )
+        return {"seller_id": seller_id, "slots": [_slot_response(s) for s in slots]}
+
+    @router.get("/api/v1/availability/{seller_id}")
+    def get_availability(seller_id: str):
+        slots = availability_repo.get_slots(seller_id)
+        return {"seller_id": seller_id, "slots": [_slot_response(s) for s in slots]}
+
+    # ── bookings ───────────────────────────────────────────────────────────────
+
+    @router.post("/api/v1/bookings", status_code=201)
+    def create_booking(body: CreateBookingBody):
+        booking = booking_repo.create(
+            listing_id=body.listing_id,
+            buyer_id=body.buyer_id,
+            seller_id=body.seller_id,
+            slot_date=body.slot_date,
+            slot_time=body.slot_time,
+            duration_minutes=body.duration_minutes,
+            price_paise=body.price_paise,
+            session_location=body.session_location,
+            instant=body.instant,
+            notes=body.notes,
+        )
+        return _booking_response(booking)
+
+    @router.get("/api/v1/bookings/user/{user_id}")
+    def list_bookings_for_user(user_id: str):
+        bookings = booking_repo.list_by_user(user_id)
+        return {"bookings": [_booking_response(b) for b in bookings]}
+
+    @router.get("/api/v1/bookings/{booking_id}")
+    def get_booking(booking_id: str):
+        booking = booking_repo.get_by_id(booking_id)
+        if booking is None:
+            raise HTTPException(status_code=404, detail="Booking not found.")
+        return _booking_response(booking)
+
+    @router.post("/api/v1/bookings/{booking_id}/respond")
+    def respond_to_booking(booking_id: str, body: RespondBody):
+        booking = booking_repo.get_by_id(booking_id)
+        if booking is None:
+            raise HTTPException(status_code=404, detail="Booking not found.")
+        if booking.status != BookingStatus.pending_approval:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot respond to a booking with status '{booking.status}'.",
+            )
+        new_status = (
+            BookingStatus.confirmed if body.action == "approve" else BookingStatus.cancelled
+        )
+        booking = booking_repo.update_status(booking_id, new_status)
+        return _booking_response(booking)
+
+    @router.post("/api/v1/bookings/{booking_id}/cancel")
+    def cancel_booking(booking_id: str, body: CancelBody):
+        booking = booking_repo.get_by_id(booking_id)
+        if booking is None:
+            raise HTTPException(status_code=404, detail="Booking not found.")
+        if booking.status in (BookingStatus.completed, BookingStatus.cancelled):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot cancel a booking with status '{booking.status}'.",
+            )
+        booking = booking_repo.cancel(booking_id, body.reason, body.cancelled_by)
+        return _booking_response(booking)
+
+    return router

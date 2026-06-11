@@ -1,0 +1,158 @@
+"""
+FastAPI router for payments.
+
+Endpoints
+---------
+POST /api/v1/payments/initiate              — initiate a payment
+POST /api/v1/payments/{payment_id}/confirm  — confirm and move to escrow, generate invoice
+POST /api/v1/payments/{payment_id}/release  — release funds to seller
+POST /api/v1/payments/refund                — refund a payment
+GET  /api/v1/payments/{payment_id}          — get payment by id
+GET  /api/v1/payments/booking/{booking_id}  — get payment by booking
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, field_validator
+
+from skillconnect.payments.invoice import generate_invoice
+from skillconnect.payments.models import PaymentMethod, PaymentStatus, RefundStatus
+from skillconnect.payments.payment_gateway import PaymentGateway
+from skillconnect.payments.payment_repo import PaymentRepo
+
+
+# ── request / response schemas ─────────────────────────────────────────────────
+
+class InitiatePaymentBody(BaseModel):
+    booking_id: str
+    buyer_id: str
+    seller_id: str
+    amount_paise: int
+    method: PaymentMethod
+
+    @field_validator("amount_paise")
+    @classmethod
+    def positive_amount(cls, v: int) -> int:
+        if v <= 0:
+            raise ValueError("amount_paise must be > 0")
+        return v
+
+
+class RefundBody(BaseModel):
+    payment_id: str
+
+
+# ── helpers ────────────────────────────────────────────────────────────────────
+
+def _payment_response(payment) -> dict:
+    return {
+        "payment_id": payment.id,
+        "booking_id": payment.booking_id,
+        "buyer_id": payment.buyer_id,
+        "seller_id": payment.seller_id,
+        "amount_paise": payment.amount_paise,
+        "method": payment.method,
+        "status": payment.status,
+        "gateway_ref": payment.gateway_ref,
+        "platform_commission_paise": payment.platform_commission_paise,
+        "seller_payout_paise": payment.seller_payout_paise,
+        "refund_status": payment.refund_status,
+        "gst_invoice_number": payment.gst_invoice_number,
+    }
+
+
+# ── router factory ─────────────────────────────────────────────────────────────
+
+def build_payments_router(
+    payment_repo: PaymentRepo,
+    payment_gateway: PaymentGateway,
+) -> APIRouter:
+    router = APIRouter(tags=["payments"])
+
+    @router.post("/api/v1/payments/initiate", status_code=201)
+    def initiate_payment(body: InitiatePaymentBody):
+        gateway_result = payment_gateway.initiate(
+            amount_paise=body.amount_paise,
+            method=body.method.value,
+            booking_id=body.booking_id,
+        )
+        payment = payment_repo.create(
+            booking_id=body.booking_id,
+            buyer_id=body.buyer_id,
+            seller_id=body.seller_id,
+            amount_paise=body.amount_paise,
+            method=body.method,
+            gateway_ref=gateway_result["gateway_ref"],
+        )
+        return _payment_response(payment)
+
+    @router.post("/api/v1/payments/{payment_id}/confirm")
+    def confirm_payment(payment_id: str):
+        payment = payment_repo.get_by_id(payment_id)
+        if payment is None:
+            raise HTTPException(status_code=404, detail="Payment not found.")
+        if payment.status != PaymentStatus.initiated:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot confirm a payment with status '{payment.status}'.",
+            )
+        confirmed = payment_gateway.confirm(payment.gateway_ref)
+        if not confirmed:
+            payment_repo.update_status(payment_id, PaymentStatus.failed)
+            raise HTTPException(status_code=502, detail="Gateway failed to confirm payment.")
+
+        payment = payment_repo.update_status(payment_id, PaymentStatus.held_in_escrow)
+
+        invoice = generate_invoice(payment, payment.booking_id, payment.buyer_id)
+        payment = payment_repo.set_invoice(payment_id, invoice.invoice_number)
+
+        return _payment_response(payment)
+
+    @router.post("/api/v1/payments/{payment_id}/release")
+    def release_payment(payment_id: str):
+        payment = payment_repo.get_by_id(payment_id)
+        if payment is None:
+            raise HTTPException(status_code=404, detail="Payment not found.")
+        if payment.status != PaymentStatus.held_in_escrow:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot release a payment with status '{payment.status}'.",
+            )
+        payment = payment_repo.update_status(payment_id, PaymentStatus.released_to_seller)
+        return _payment_response(payment)
+
+    @router.post("/api/v1/payments/refund")
+    def refund_payment(body: RefundBody):
+        payment = payment_repo.get_by_id(body.payment_id)
+        if payment is None:
+            raise HTTPException(status_code=404, detail="Payment not found.")
+        if payment.status not in (PaymentStatus.held_in_escrow, PaymentStatus.initiated):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot refund a payment with status '{payment.status}'.",
+            )
+        refunded = payment_gateway.refund(payment.gateway_ref)
+        if not refunded:
+            raise HTTPException(status_code=502, detail="Gateway failed to process refund.")
+
+        payment_repo.set_refund_status(body.payment_id, RefundStatus.requested)
+        payment = payment_repo.update_status(body.payment_id, PaymentStatus.refunded)
+        payment = payment_repo.set_refund_status(body.payment_id, RefundStatus.processed)
+
+        return _payment_response(payment)
+
+    @router.get("/api/v1/payments/booking/{booking_id}")
+    def get_payment_by_booking(booking_id: str):
+        payment = payment_repo.get_by_booking(booking_id)
+        if payment is None:
+            raise HTTPException(status_code=404, detail="Payment not found for booking.")
+        return _payment_response(payment)
+
+    @router.get("/api/v1/payments/{payment_id}")
+    def get_payment(payment_id: str):
+        payment = payment_repo.get_by_id(payment_id)
+        if payment is None:
+            raise HTTPException(status_code=404, detail="Payment not found.")
+        return _payment_response(payment)
+
+    return router

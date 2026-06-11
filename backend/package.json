@@ -1,0 +1,7 @@
+{
+  "name": "skillconnect-backend",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "bash -c 'python3 -m venv .venv && source .venv/bin/activate && pip install -e \".[dev]\" -q && SKILLCONNECT_SMS_BACKEND=fake python3 -m uvicorn skillconnect.app:app --reload --host 0.0.0.0 --port 8000 --app-dir src'"
+  }
+}

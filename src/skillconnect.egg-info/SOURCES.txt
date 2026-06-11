@@ -1,8 +1,0 @@
-pyproject.toml
-src/skillconnect/__init__.py
-src/skillconnect.egg-info/PKG-INFO
-src/skillconnect.egg-info/SOURCES.txt
-src/skillconnect.egg-info/dependency_links.txt
-src/skillconnect.egg-info/requires.txt
-src/skillconnect.egg-info/top_level.txt
-src/skillconnect/onboarding/__init__.py

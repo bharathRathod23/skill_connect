@@ -1,0 +1,239 @@
+import { useState, useEffect } from 'react'
+import { message as antMessage } from 'antd'
+import AppShell from '../components/AppShell'
+import { getUserBookings, respondToBooking, initiatePayment, confirmPayment } from '../api'
+
+const ALL_STATUSES = ['pending_approval', 'confirmed', 'completed', 'cancelled', 'rejected']
+
+const STATUS_LABEL = {
+  pending_approval: 'Pending',
+  confirmed:        'Confirmed',
+  completed:        'Completed',
+  cancelled:        'Cancelled',
+  rejected:         'Rejected',
+}
+
+const STATUS_CSS = {
+  pending_approval: 'pending',
+  confirmed:        'confirmed',
+  completed:        'completed',
+  cancelled:        'cancelled',
+  rejected:         'cancelled',
+}
+
+const TABS = [
+  { key: 'all',              label: 'All' },
+  { key: 'pending_approval', label: 'Pending' },
+  { key: 'confirmed',        label: 'Confirmed' },
+  { key: 'completed',        label: 'Completed' },
+  { key: 'cancelled',        label: 'Cancelled' },
+]
+
+export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, onLogout }) {
+  const [bookings, setBookings] = useState([])
+  const [loading, setLoading]   = useState(true)
+  const [tab, setTab]           = useState('all')
+  const [acting, setActing]     = useState({})
+
+  useEffect(() => {
+    if (!userId) return
+    load()
+  }, [userId])
+
+  async function load() {
+    setLoading(true)
+    try {
+      const data = await getUserBookings(userId)
+      setBookings(Array.isArray(data) ? data : data.bookings ?? [])
+    } catch {
+      setBookings([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleRespond(bookingId, action) {
+    setActing(a => ({ ...a, [bookingId]: action }))
+    try {
+      await respondToBooking(bookingId, action)
+      antMessage.success(`Booking ${action === 'approve' ? 'approved' : 'declined'}.`)
+      load()
+    } catch (e) {
+      antMessage.error(e.detail ?? 'Action failed.')
+    } finally {
+      setActing(a => ({ ...a, [bookingId]: null }))
+    }
+  }
+
+  async function handlePay(booking) {
+    setActing(a => ({ ...a, [booking.booking_id]: 'pay' }))
+    try {
+      const payment = await initiatePayment(booking.booking_id, 'upi')
+      await confirmPayment(payment.payment_id ?? payment.id)
+      antMessage.success('Payment successful!')
+      load()
+    } catch (e) {
+      antMessage.error(e.detail ?? 'Payment failed.')
+    } finally {
+      setActing(a => ({ ...a, [booking.booking_id]: null }))
+    }
+  }
+
+  const isSeller = userRole === 'seller'
+  const filtered = tab === 'all' ? bookings : bookings.filter(b => b.status === tab)
+
+  const total     = bookings.length
+  const confirmed = bookings.filter(b => b.status === 'confirmed').length
+  const pending   = bookings.filter(b => b.status === 'pending_approval').length
+  const completed = bookings.filter(b => b.status === 'completed').length
+
+  return (
+    <AppShell userId={userId} userRole={userRole} activeScreen="my-bookings" onNavigate={onNavigate} onLogout={onLogout}>
+      <div className="page-header">
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 20, color: '#111827' }}>My Bookings</div>
+          <div style={{ fontSize: 13, color: '#6b7280', marginTop: 2 }}>Your upcoming and past sessions</div>
+        </div>
+      </div>
+
+      <div className="page-body">
+        {/* Stats */}
+        <div className="stats-row">
+          <div className="stat-tile">
+            <div className="stat-tile-icon purple">📅</div>
+            <div className="stat-tile-val">{total}</div>
+            <div className="stat-tile-label">Total</div>
+          </div>
+          <div className="stat-tile">
+            <div className="stat-tile-icon green">✅</div>
+            <div className="stat-tile-val">{confirmed}</div>
+            <div className="stat-tile-label">Confirmed</div>
+          </div>
+          <div className="stat-tile">
+            <div className="stat-tile-icon amber">⏳</div>
+            <div className="stat-tile-val">{pending}</div>
+            <div className="stat-tile-label">Pending</div>
+          </div>
+          <div className="stat-tile">
+            <div className="stat-tile-icon blue">🏁</div>
+            <div className="stat-tile-val">{completed}</div>
+            <div className="stat-tile-label">Completed</div>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div style={{ display: 'flex', gap: 8, marginBottom: 24, flexWrap: 'wrap' }}>
+          {TABS.map(t => (
+            <button
+              key={t.key}
+              className={tab === t.key ? 'btn-primary' : 'btn-ghost'}
+              style={{ fontSize: 13, padding: '6px 16px' }}
+              onClick={() => setTab(t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: '80px 0', color: '#6b7280' }}>Loading…</div>
+        ) : filtered.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-state-icon">📅</div>
+            <div className="empty-state-title">No bookings found</div>
+            <div className="empty-state-desc">Your booking requests will appear here.</div>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%' }}>
+            {filtered.map(booking => {
+              const priceINR  = ((booking.price_paise ?? 0) / 100).toLocaleString('en-IN')
+              const isActing  = acting[booking.booking_id]
+              const statusCss = STATUS_CSS[booking.status] ?? 'pending'
+              const loc       = booking.session_location?.replace(/_/g, ' ')
+              return (
+                <div key={booking.booking_id} style={{
+                  background: '#fff', border: '1px solid #e5e7eb', borderRadius: 16,
+                  width: '100%', boxSizing: 'border-box', overflow: 'hidden',
+                  boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+                  transition: 'box-shadow 0.15s, border-color 0.15s',
+                }}
+                  onMouseEnter={e => { e.currentTarget.style.boxShadow='0 4px 16px rgba(109,40,217,0.1)'; e.currentTarget.style.borderColor='#c4b5fd' }}
+                  onMouseLeave={e => { e.currentTarget.style.boxShadow='0 1px 4px rgba(0,0,0,0.04)'; e.currentTarget.style.borderColor='#e5e7eb' }}
+                >
+                  {/* Top strip by status */}
+                  <div style={{
+                    height: 4, width: '100%',
+                    background: statusCss === 'confirmed' ? '#10b981'
+                              : statusCss === 'pending'   ? '#f59e0b'
+                              : statusCss === 'completed' ? '#3b82f6'
+                              : '#e5e7eb',
+                  }} />
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 20, padding: '18px 24px' }}>
+                    {/* Icon */}
+                    <div style={{
+                      width: 52, height: 52, borderRadius: 14, flexShrink: 0,
+                      background: statusCss === 'confirmed' ? '#d1fae5'
+                                : statusCss === 'pending'   ? '#fef3c7'
+                                : statusCss === 'completed' ? '#dbeafe'
+                                : '#f3f4f6',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24,
+                    }}>
+                      {statusCss === 'confirmed' ? '✅' : statusCss === 'pending' ? '⏳' : statusCss === 'completed' ? '🏁' : '❌'}
+                    </div>
+
+                    {/* Body */}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 15, fontWeight: 700, color: '#111827' }}>
+                          {isSeller ? 'Buyer session request' : 'Session booking'}
+                        </span>
+                        <span className={'booking-status ' + statusCss}>{STATUS_LABEL[booking.status] ?? booking.status}</span>
+                      </div>
+                      <div style={{ display: 'flex', gap: 20, fontSize: 13, color: '#6b7280', flexWrap: 'wrap' }}>
+                        <span>📅 {booking.slot_date}</span>
+                        <span>⏰ {booking.slot_time?.slice(0, 5)}</span>
+                        {loc && <span>📍 {loc}</span>}
+                        <span style={{ color: '#6d28d9', fontWeight: 600 }}>💰 ₹{priceINR}</span>
+                      </div>
+                      <div style={{ marginTop: 4, fontSize: 11, color: '#d1d5db' }}>
+                        ID: {booking.booking_id?.slice(0, 20)}…
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      {isSeller && booking.status === 'pending_approval' && (
+                        <>
+                          <button className="btn-primary" style={{ fontSize: 13 }}
+                            disabled={!!isActing} onClick={() => handleRespond(booking.booking_id, 'approve')}>
+                            {isActing === 'approve' ? 'Approving…' : '✓ Approve'}
+                          </button>
+                          <button className="btn-ghost" style={{ fontSize: 13, color: '#ef4444', borderColor: '#fca5a5' }}
+                            disabled={!!isActing} onClick={() => handleRespond(booking.booking_id, 'reject')}>
+                            {isActing === 'reject' ? 'Declining…' : '✕ Decline'}
+                          </button>
+                        </>
+                      )}
+                      {booking.status === 'confirmed' && (
+                        <button className="btn-outline" style={{ fontSize: 13 }} onClick={() => onOpenChat(booking)}>
+                          💬 Chat
+                        </button>
+                      )}
+                      {!isSeller && booking.status === 'confirmed' && (
+                        <button className="btn-ghost" style={{ fontSize: 13 }}
+                          onClick={() => handlePay(booking)} disabled={isActing === 'pay'}>
+                          {isActing === 'pay' ? 'Paying…' : '💳 Pay'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </AppShell>
+  )
+}
