@@ -26,7 +26,9 @@ Usage (local sandbox — OTP is always "654321")
 import os
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
+from skillconnect.auth import AuthService
 from skillconnect.db import create_db_engine, get_settings
 from skillconnect.listings.listing_repo import InMemoryListingRepo, ListingRepo
 from skillconnect.listings.listings_router import build_listings_router
@@ -104,9 +106,11 @@ def create_app(
     trust_repo: TrustRepo | None = None,
     revenue_repo: RevenueRepo | None = None,
     payment_webhook_secret: str | None = None,
+    jwt_secret: str | None = None,
+    admin_api_key: str | None = None,
 ) -> FastAPI:
     """Create and return a configured FastAPI application instance."""
-    app = FastAPI(title="SkillConnect API", version="0.3.0")
+    app = FastAPI(title="SkillConnect API", version="0.4.0")
 
     if sms_gateway is None:
         sms_gateway = (
@@ -120,6 +124,31 @@ def create_app(
     # (local Docker, Supabase, RDS — any Postgres), in-memory otherwise.
     _settings = get_settings()
     _engine = create_db_engine(_settings.database_url) if _settings.database_url else None
+
+    # Session auth: signed JWTs. Without SKILLCONNECT_JWT_SECRET the secret is
+    # ephemeral (sessions die with the process) — set it in production.
+    app.state.auth = AuthService(
+        secret=jwt_secret if jwt_secret is not None else _settings.jwt_secret,
+        ttl_minutes=_settings.jwt_ttl_minutes,
+    )
+    app.state.admin_api_key = (
+        admin_api_key if admin_api_key is not None else _settings.admin_api_key
+    )
+
+    # CORS: explicit allowlist (Vite dev server by default; comma-separated
+    # SKILLCONNECT_CORS_ORIGINS in production).
+    _origins = [
+        o.strip()
+        for o in os.getenv("SKILLCONNECT_CORS_ORIGINS", "http://localhost:5173").split(",")
+        if o.strip()
+    ]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["Authorization", "Content-Type", "X-Admin-Key"],
+    )
 
     def _pick(injected, postgres_cls, inmemory_cls):
         """Explicit injection wins; else Postgres when configured; else in-memory."""
@@ -151,7 +180,7 @@ def create_app(
     app.include_router(build_listings_router(_listings))
     app.include_router(build_booking_router(_bookings, _availability))
     app.include_router(build_payments_router(_payments, _gateway, _webhook_secret))
-    app.include_router(build_chat_router(_chat))
+    app.include_router(build_chat_router(_chat, _bookings))
     app.include_router(build_reviews_router(_reviews, _listings))
     app.include_router(build_trust_router(_trust))
     app.include_router(build_revenue_router(_revenue))

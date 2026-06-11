@@ -1,11 +1,17 @@
 """
-Integration smoke tests for all new P0 modules.
+Integration smoke tests for all P0 modules under session-token auth.
 Uses create_app() with all InMemory repos — no DB or external services required.
 """
 import pytest
 from fastapi.testclient import TestClient
 
 from skillconnect.app import create_app
+from skillconnect.onboarding.otp_store import InMemoryOTPStore
+from skillconnect.onboarding.sms import FakeSMSGateway
+
+from tests.api_helpers import onboard
+
+ADMIN_KEY = "test-admin-key"
 
 # ── shared fixtures ────────────────────────────────────────────────────────────
 
@@ -16,38 +22,57 @@ def clean_test_db():
 
 @pytest.fixture
 def client():
-    return TestClient(create_app())
+    return TestClient(
+        create_app(
+            sms_gateway=FakeSMSGateway(),
+            otp_store=InMemoryOTPStore(),
+            admin_api_key=ADMIN_KEY,
+        )
+    )
 
 
-SELLER_ID = "seller-001"
-BUYER_ID = "buyer-001"
-
-BASE_LISTING = {
-    "seller_id": SELLER_ID,
-    "title": "Yoga for Beginners",
-    "description": "Morning yoga sessions at your home.",
-    "category": "fitness",
-    "duration_minutes": 60,
-    "price_paise": 80000,
-    "location_type": "buyer_home",
-    "city": "Pune",
-    "languages": ["English", "Hindi"],
-}
+@pytest.fixture
+def seller(client):
+    """(seller_id, auth headers)"""
+    return onboard(client, "+919876500301", "seller")
 
 
-# ── helper ─────────────────────────────────────────────────────────────────────
+@pytest.fixture
+def buyer(client):
+    """(buyer_id, auth headers)"""
+    return onboard(client, "+919876500302", "buyer")
 
-def make_listing(client) -> str:
-    r = client.post("/api/v1/listings", json=BASE_LISTING)
+
+def base_listing(seller_id: str) -> dict:
+    return {
+        "seller_id": seller_id,
+        "title": "Yoga for Beginners",
+        "description": "Morning yoga sessions at your home.",
+        "category": "fitness",
+        "duration_minutes": 60,
+        "price_paise": 80000,
+        "location_type": "buyer_home",
+        "city": "Pune",
+        "languages": ["English", "Hindi"],
+    }
+
+
+# ── helpers ────────────────────────────────────────────────────────────────────
+
+def make_listing(client, seller) -> str:
+    seller_id, headers = seller
+    r = client.post("/api/v1/listings", json=base_listing(seller_id), headers=headers)
     assert r.status_code == 201
     return r.json()["listing_id"]
 
 
-def make_booking(client, listing_id, instant=True) -> str:
+def make_booking(client, listing_id, buyer, seller, instant=True) -> str:
+    buyer_id, buyer_h = buyer
+    seller_id, _ = seller
     r = client.post("/api/v1/bookings", json={
         "listing_id": listing_id,
-        "buyer_id": BUYER_ID,
-        "seller_id": SELLER_ID,
+        "buyer_id": buyer_id,
+        "seller_id": seller_id,
         "slot_date": "2026-09-15",
         "slot_time": "10:00",
         "duration_minutes": 60,
@@ -55,234 +80,360 @@ def make_booking(client, listing_id, instant=True) -> str:
         "session_location": "buyer_home",
         "instant": instant,
         "notes": "Please bring a mat.",
-    })
+    }, headers=buyer_h)
     assert r.status_code == 201
     return r.json()["booking_id"]
 
 
+def make_payment(client, buyer, seller, booking_id="bk-001", amount=80000, method="upi"):
+    buyer_id, buyer_h = buyer
+    seller_id, _ = seller
+    r = client.post("/api/v1/payments/initiate", json={
+        "booking_id": booking_id, "buyer_id": buyer_id, "seller_id": seller_id,
+        "amount_paise": amount, "method": method,
+    }, headers=buyer_h)
+    assert r.status_code == 201
+    return r.json()
+
+
+# ── Auth enforcement ───────────────────────────────────────────────────────────
+
+def test_protected_endpoint_rejects_missing_token(client, seller):
+    seller_id, _ = seller
+    r = client.post("/api/v1/listings", json=base_listing(seller_id))
+    assert r.status_code == 401
+
+
+def test_protected_endpoint_rejects_garbage_token(client, seller):
+    seller_id, _ = seller
+    r = client.post(
+        "/api/v1/listings",
+        json=base_listing(seller_id),
+        headers={"Authorization": "Bearer not-a-jwt"},
+    )
+    assert r.status_code == 401
+
+
+def test_cannot_act_as_another_user(client, seller, buyer):
+    """A buyer must not be able to create listings for the seller."""
+    seller_id, _ = seller
+    _, buyer_h = buyer
+    r = client.post("/api/v1/listings", json=base_listing(seller_id), headers=buyer_h)
+    assert r.status_code == 403
+
+
+def test_cannot_mutate_another_users_listing(client, seller, buyer):
+    lid = make_listing(client, seller)
+    _, buyer_h = buyer
+    assert client.patch(
+        f"/api/v1/listings/{lid}", json={"price_paise": 1}, headers=buyer_h
+    ).status_code == 403
+    assert client.delete(f"/api/v1/listings/{lid}", headers=buyer_h).status_code == 403
+
+
 # ── Booking & Availability ─────────────────────────────────────────────────────
 
-def test_set_and_get_availability(client):
-    r = client.put(f"/api/v1/availability/{SELLER_ID}", json={
+def test_set_and_get_availability(client, seller):
+    seller_id, seller_h = seller
+    r = client.put(f"/api/v1/availability/{seller_id}", json={
         "slots": [{"weekday": 0, "start_time": "09:00", "end_time": "12:00"}]
-    })
+    }, headers=seller_h)
     assert r.status_code == 200
-    r2 = client.get(f"/api/v1/availability/{SELLER_ID}")
+    r2 = client.get(f"/api/v1/availability/{seller_id}")  # public read
     assert r2.status_code == 200
     assert len(r2.json()["slots"]) == 1
 
 
-def test_instant_booking_auto_confirmed(client):
-    lid = make_listing(client)
+def test_cannot_set_another_sellers_availability(client, seller, buyer):
+    seller_id, _ = seller
+    _, buyer_h = buyer
+    r = client.put(f"/api/v1/availability/{seller_id}", json={
+        "slots": [{"weekday": 0, "start_time": "09:00", "end_time": "12:00"}]
+    }, headers=buyer_h)
+    assert r.status_code == 403
+
+
+def test_instant_booking_auto_confirmed(client, seller, buyer):
+    lid = make_listing(client, seller)
+    buyer_id, buyer_h = buyer
+    seller_id, _ = seller
     r = client.post("/api/v1/bookings", json={
-        "listing_id": lid, "buyer_id": BUYER_ID, "seller_id": SELLER_ID,
+        "listing_id": lid, "buyer_id": buyer_id, "seller_id": seller_id,
         "slot_date": "2026-09-20", "slot_time": "11:00",
         "duration_minutes": 60, "price_paise": 80000,
         "session_location": "online", "instant": True, "notes": "",
-    })
+    }, headers=buyer_h)
     assert r.status_code == 201
     assert r.json()["status"] == "confirmed"
 
 
-def test_request_booking_pending(client):
-    lid = make_listing(client)
-    bid = make_booking(client, lid, instant=False)
-    r = client.get(f"/api/v1/bookings/{bid}")
+def test_request_booking_pending(client, seller, buyer):
+    lid = make_listing(client, seller)
+    bid = make_booking(client, lid, buyer, seller, instant=False)
+    _, buyer_h = buyer
+    r = client.get(f"/api/v1/bookings/{bid}", headers=buyer_h)
     assert r.json()["status"] == "pending_approval"
 
 
-def test_seller_approves_booking(client):
-    lid = make_listing(client)
-    bid = make_booking(client, lid, instant=False)
-    r = client.post(f"/api/v1/bookings/{bid}/respond", json={"action": "approve"})
+def test_seller_approves_booking(client, seller, buyer):
+    lid = make_listing(client, seller)
+    bid = make_booking(client, lid, buyer, seller, instant=False)
+    _, seller_h = seller
+    r = client.post(f"/api/v1/bookings/{bid}/respond", json={"action": "approve"}, headers=seller_h)
     assert r.status_code == 200
     assert r.json()["status"] == "confirmed"
 
 
-def test_seller_declines_booking(client):
-    lid = make_listing(client)
-    bid = make_booking(client, lid, instant=False)
-    r = client.post(f"/api/v1/bookings/{bid}/respond", json={"action": "decline"})
+def test_buyer_cannot_approve_own_booking(client, seller, buyer):
+    lid = make_listing(client, seller)
+    bid = make_booking(client, lid, buyer, seller, instant=False)
+    _, buyer_h = buyer
+    r = client.post(f"/api/v1/bookings/{bid}/respond", json={"action": "approve"}, headers=buyer_h)
+    assert r.status_code == 403
+
+
+def test_seller_declines_booking(client, seller, buyer):
+    lid = make_listing(client, seller)
+    bid = make_booking(client, lid, buyer, seller, instant=False)
+    _, seller_h = seller
+    r = client.post(f"/api/v1/bookings/{bid}/respond", json={"action": "decline"}, headers=seller_h)
     assert r.status_code == 200
     assert r.json()["status"] == "cancelled"
 
 
-def test_cancel_booking(client):
-    lid = make_listing(client)
-    bid = make_booking(client, lid)
-    r = client.post(f"/api/v1/bookings/{bid}/cancel", json={"cancelled_by": BUYER_ID})
+def test_cancel_booking(client, seller, buyer):
+    lid = make_listing(client, seller)
+    bid = make_booking(client, lid, buyer, seller)
+    buyer_id, buyer_h = buyer
+    r = client.post(
+        f"/api/v1/bookings/{bid}/cancel",
+        json={"cancelled_by": buyer_id},
+        headers=buyer_h,
+    )
     assert r.status_code == 200
     assert r.json()["status"] == "cancelled"
 
 
-def test_user_bookings(client):
-    lid = make_listing(client)
-    make_booking(client, lid)
-    r = client.get(f"/api/v1/bookings/user/{BUYER_ID}")
+def test_user_bookings(client, seller, buyer):
+    lid = make_listing(client, seller)
+    make_booking(client, lid, buyer, seller)
+    buyer_id, buyer_h = buyer
+    r = client.get(f"/api/v1/bookings/user/{buyer_id}", headers=buyer_h)
     assert r.status_code == 200
     assert len(r.json()["bookings"]) >= 1
 
 
+def test_stranger_cannot_view_booking(client, seller, buyer):
+    lid = make_listing(client, seller)
+    bid = make_booking(client, lid, buyer, seller)
+    _, stranger_h = onboard(client, "+919876500399", "buyer")
+    assert client.get(f"/api/v1/bookings/{bid}", headers=stranger_h).status_code == 403
+
+
 # ── Payments ───────────────────────────────────────────────────────────────────
 
-def test_payment_initiate_and_confirm(client):
-    r = client.post("/api/v1/payments/initiate", json={
-        "booking_id": "bk-001", "buyer_id": BUYER_ID, "seller_id": SELLER_ID,
-        "amount_paise": 80000, "method": "upi",
-    })
-    assert r.status_code == 201
-    pid = r.json()["payment_id"]
-    assert r.json()["status"] == "initiated"
-
-    r2 = client.post(f"/api/v1/payments/{pid}/confirm")
+def test_payment_initiate_and_confirm(client, seller, buyer):
+    data = make_payment(client, buyer, seller, "bk-001")
+    assert data["status"] == "initiated"
+    _, buyer_h = buyer
+    r2 = client.post(f"/api/v1/payments/{data['payment_id']}/confirm", headers=buyer_h)
     assert r2.status_code == 200
     assert r2.json()["status"] == "held_in_escrow"
     assert r2.json()["gst_invoice_number"] != ""
 
 
-def test_payment_release(client):
-    r = client.post("/api/v1/payments/initiate", json={
-        "booking_id": "bk-002", "buyer_id": BUYER_ID, "seller_id": SELLER_ID,
-        "amount_paise": 50000, "method": "card",
-    })
-    pid = r.json()["payment_id"]
-    client.post(f"/api/v1/payments/{pid}/confirm")
-    r2 = client.post(f"/api/v1/payments/{pid}/release")
+def test_payment_release(client, seller, buyer):
+    data = make_payment(client, buyer, seller, "bk-002", amount=50000, method="card")
+    pid = data["payment_id"]
+    _, buyer_h = buyer
+    _, seller_h = seller
+    client.post(f"/api/v1/payments/{pid}/confirm", headers=buyer_h)
+    # release is the seller's action — buyer must be rejected
+    assert client.post(f"/api/v1/payments/{pid}/release", headers=buyer_h).status_code == 403
+    r2 = client.post(f"/api/v1/payments/{pid}/release", headers=seller_h)
     assert r2.status_code == 200
     assert r2.json()["status"] == "released_to_seller"
 
 
-def test_commission_calculation(client):
-    r = client.post("/api/v1/payments/initiate", json={
-        "booking_id": "bk-003", "buyer_id": BUYER_ID, "seller_id": SELLER_ID,
-        "amount_paise": 100000, "method": "upi",
-    })
-    data = r.json()
+def test_commission_calculation(client, seller, buyer):
+    data = make_payment(client, buyer, seller, "bk-003", amount=100000)
     assert data["platform_commission_paise"] == 12000   # 12%
     assert data["seller_payout_paise"] == 88000         # 88%
 
 
-def test_refund(client):
-    r = client.post("/api/v1/payments/initiate", json={
-        "booking_id": "bk-004", "buyer_id": BUYER_ID, "seller_id": SELLER_ID,
-        "amount_paise": 60000, "method": "upi",
-    })
-    pid = r.json()["payment_id"]
-    r2 = client.post("/api/v1/payments/refund", json={"payment_id": pid})
+def test_refund(client, seller, buyer):
+    data = make_payment(client, buyer, seller, "bk-004", amount=60000)
+    _, buyer_h = buyer
+    r2 = client.post(
+        "/api/v1/payments/refund", json={"payment_id": data["payment_id"]}, headers=buyer_h
+    )
     assert r2.status_code == 200
     assert r2.json()["status"] == "refunded"
 
 
 # ── Chat ───────────────────────────────────────────────────────────────────────
 
-def test_send_and_receive_messages(client):
-    r = client.post("/api/v1/chat/booking-xyz/messages", json={
-        "sender_id": BUYER_ID, "text": "Hello, looking forward to the session!"
-    })
+def test_send_and_receive_messages(client, seller, buyer):
+    lid = make_listing(client, seller)
+    bid = make_booking(client, lid, buyer, seller)
+    buyer_id, buyer_h = buyer
+    r = client.post(f"/api/v1/chat/{bid}/messages", json={
+        "sender_id": buyer_id, "text": "Hello, looking forward to the session!"
+    }, headers=buyer_h)
     assert r.status_code == 201
 
-    r2 = client.get("/api/v1/chat/booking-xyz")
+    _, seller_h = seller
+    r2 = client.get(f"/api/v1/chat/{bid}", headers=seller_h)
     assert r2.status_code == 200
     msgs = r2.json()["messages"]
     assert len(msgs) == 1
     assert msgs[0]["text"] == "Hello, looking forward to the session!"
 
 
-def test_phone_masking_in_chat(client):
-    r = client.post("/api/v1/chat/booking-mask/messages", json={
-        "sender_id": SELLER_ID, "text": "Call me at +919876543210 or 9876543210"
-    })
+def test_stranger_cannot_read_chat(client, seller, buyer):
+    lid = make_listing(client, seller)
+    bid = make_booking(client, lid, buyer, seller)
+    _, stranger_h = onboard(client, "+919876500398", "buyer")
+    assert client.get(f"/api/v1/chat/{bid}", headers=stranger_h).status_code == 403
+
+
+def test_phone_masking_in_chat(client, seller, buyer):
+    lid = make_listing(client, seller)
+    bid = make_booking(client, lid, buyer, seller)
+    seller_id, seller_h = seller
+    r = client.post(f"/api/v1/chat/{bid}/messages", json={
+        "sender_id": seller_id, "text": "Call me at +919876543210 or 9876543210"
+    }, headers=seller_h)
     assert r.status_code == 201
-    stored = client.get("/api/v1/chat/booking-mask").json()["messages"][0]["text"]
+    stored = client.get(f"/api/v1/chat/{bid}", headers=seller_h).json()["messages"][0]["text"]
     assert "9876543210" not in stored
     assert "[PHONE MASKED]" in stored
 
 
 # ── Reviews ────────────────────────────────────────────────────────────────────
 
-def test_submit_and_fetch_review(client):
-    lid = make_listing(client)
+def test_submit_and_fetch_review(client, seller, buyer):
+    lid = make_listing(client, seller)
+    buyer_id, buyer_h = buyer
+    seller_id, _ = seller
     r = client.post("/api/v1/reviews", json={
         "booking_id": "bk-rev-001", "listing_id": lid,
-        "reviewer_id": BUYER_ID, "reviewee_id": SELLER_ID,
+        "reviewer_id": buyer_id, "reviewee_id": seller_id,
         "rating": 5, "text": "Excellent session!",
-    })
+    }, headers=buyer_h)
     assert r.status_code == 201
 
-    r2 = client.get(f"/api/v1/reviews/listing/{lid}")
+    r2 = client.get(f"/api/v1/reviews/listing/{lid}")  # public read
     assert r2.status_code == 200
     reviews = r2.json()["reviews"]
     assert len(reviews) == 1
     assert reviews[0]["rating"] == 5
 
 
-def test_review_updates_listing_rating(client):
-    lid = make_listing(client)
+def test_review_updates_listing_rating(client, seller, buyer):
+    lid = make_listing(client, seller)
+    buyer_id, buyer_h = buyer
+    seller_id, _ = seller
     client.post("/api/v1/reviews", json={
         "booking_id": "bk-rev-002", "listing_id": lid,
-        "reviewer_id": BUYER_ID, "reviewee_id": SELLER_ID,
+        "reviewer_id": buyer_id, "reviewee_id": seller_id,
         "rating": 4, "text": "Great!",
-    })
+    }, headers=buyer_h)
     listing = client.get(f"/api/v1/listings/{lid}").json()
     assert listing["avg_rating"] == 4.0
     assert listing["review_count"] == 1
 
 
-def test_review_invalid_rating(client):
-    lid = make_listing(client)
+def test_review_invalid_rating(client, seller, buyer):
+    lid = make_listing(client, seller)
+    buyer_id, buyer_h = buyer
+    seller_id, _ = seller
     r = client.post("/api/v1/reviews", json={
         "booking_id": "bk-rev-bad", "listing_id": lid,
-        "reviewer_id": BUYER_ID, "reviewee_id": SELLER_ID,
+        "reviewer_id": buyer_id, "reviewee_id": seller_id,
         "rating": 6, "text": "Too high",
-    })
+    }, headers=buyer_h)
     assert r.status_code == 422
+
+
+def test_cannot_review_as_someone_else(client, seller, buyer):
+    lid = make_listing(client, seller)
+    buyer_id, _ = buyer
+    seller_id, seller_h = seller
+    r = client.post("/api/v1/reviews", json={
+        "booking_id": "bk-rev-003", "listing_id": lid,
+        "reviewer_id": buyer_id, "reviewee_id": seller_id,
+        "rating": 5, "text": "Fake glowing review",
+    }, headers=seller_h)
+    assert r.status_code == 403
 
 
 # ── Trust & Safety ─────────────────────────────────────────────────────────────
 
-def test_file_report(client):
+def test_file_report(client, seller, buyer):
+    buyer_id, buyer_h = buyer
+    seller_id, _ = seller
     r = client.post("/api/v1/reports", json={
-        "reporter_id": BUYER_ID, "reported_id": SELLER_ID,
+        "reporter_id": buyer_id, "reported_id": seller_id,
         "reason": "fraudulent_listing", "details": "Listing photos are fake.",
-    })
+    }, headers=buyer_h)
     assert r.status_code == 201
     assert r.json()["report_id"] is not None
 
 
-def test_create_dispute(client):
+def test_create_dispute(client, buyer):
+    buyer_id, buyer_h = buyer
     r = client.post("/api/v1/disputes", json={
-        "booking_id": "bk-dispute-001", "raised_by": BUYER_ID,
+        "booking_id": "bk-dispute-001", "raised_by": buyer_id,
         "description": "Seller did not show up.", "evidence_urls": [],
-    })
+    }, headers=buyer_h)
     assert r.status_code == 201
     did = r.json()["dispute_id"]
-    r2 = client.get(f"/api/v1/disputes/{did}")
+    r2 = client.get(f"/api/v1/disputes/{did}", headers=buyer_h)
     assert r2.json()["status"] == "open"
 
 
 def test_strike_system_suspension(client):
     uid = "bad-seller-001"
+    admin_h = {"X-Admin-Key": ADMIN_KEY}
     for i in range(3):
         r = client.post("/api/v1/strikes", json={
             "user_id": uid, "reason": "policy_violation",
             "note": f"Strike {i+1}",
-        })
+        }, headers=admin_h)
         assert r.status_code == 201
     # third strike should trigger suspension
     assert r.json()["suspended"] is True
 
 
+def test_strikes_require_admin_key(client, buyer):
+    _, buyer_h = buyer
+    r = client.post("/api/v1/strikes", json={
+        "user_id": "x", "reason": "policy_violation", "note": "",
+    }, headers={**buyer_h, "X-Admin-Key": "wrong-key"})
+    assert r.status_code == 403
+
+
 # ── Revenue ────────────────────────────────────────────────────────────────────
 
-def test_free_tier_default(client):
-    r = client.get(f"/api/v1/revenue/subscription/{SELLER_ID}")
+def test_free_tier_default(client, seller):
+    seller_id, seller_h = seller
+    r = client.get(f"/api/v1/revenue/subscription/{seller_id}", headers=seller_h)
     assert r.status_code == 200
     assert r.json()["tier"] == "free"
 
 
-def test_upgrade_to_pro(client):
-    r = client.post(f"/api/v1/revenue/subscription/{SELLER_ID}/upgrade")
+def test_upgrade_to_pro(client, seller):
+    seller_id, seller_h = seller
+    r = client.post(f"/api/v1/revenue/subscription/{seller_id}/upgrade", headers=seller_h)
     assert r.status_code == 200
     data = r.json()
     assert data["subscription"]["tier"] == "pro"
     assert data["amount_charged_paise"] == 29900
+
+
+def test_cannot_touch_anothers_subscription(client, seller, buyer):
+    seller_id, _ = seller
+    _, buyer_h = buyer
+    r = client.post(f"/api/v1/revenue/subscription/{seller_id}/upgrade", headers=buyer_h)
+    assert r.status_code == 403

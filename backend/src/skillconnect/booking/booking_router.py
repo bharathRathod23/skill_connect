@@ -15,9 +15,10 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
 
+from skillconnect.auth import current_user, require_owner, require_party
 from skillconnect.booking.booking_repo import AvailabilityRepo, BookingRepo
 from skillconnect.booking.models import BookingStatus, SessionLocation
 
@@ -119,7 +120,10 @@ def build_booking_router(
     # ── availability ───────────────────────────────────────────────────────────
 
     @router.put("/api/v1/availability/{seller_id}")
-    def set_availability(seller_id: str, body: SetAvailabilityBody):
+    def set_availability(
+        seller_id: str, body: SetAvailabilityBody, caller: str = Depends(current_user)
+    ):
+        require_owner(caller, seller_id, "availability calendar")
         slots = availability_repo.set_slots(
             seller_id,
             [s.model_dump() for s in body.slots],
@@ -134,7 +138,8 @@ def build_booking_router(
     # ── bookings ───────────────────────────────────────────────────────────────
 
     @router.post("/api/v1/bookings", status_code=201)
-    def create_booking(body: CreateBookingBody):
+    def create_booking(body: CreateBookingBody, caller: str = Depends(current_user)):
+        require_owner(caller, body.buyer_id, "buyer account")
         booking = booking_repo.create(
             listing_id=body.listing_id,
             buyer_id=body.buyer_id,
@@ -150,22 +155,27 @@ def build_booking_router(
         return _booking_response(booking)
 
     @router.get("/api/v1/bookings/user/{user_id}")
-    def list_bookings_for_user(user_id: str):
+    def list_bookings_for_user(user_id: str, caller: str = Depends(current_user)):
+        require_owner(caller, user_id, "booking list")
         bookings = booking_repo.list_by_user(user_id)
         return {"bookings": [_booking_response(b) for b in bookings]}
 
     @router.get("/api/v1/bookings/{booking_id}")
-    def get_booking(booking_id: str):
+    def get_booking(booking_id: str, caller: str = Depends(current_user)):
         booking = booking_repo.get_by_id(booking_id)
         if booking is None:
             raise HTTPException(status_code=404, detail="Booking not found.")
+        require_party(caller, booking.buyer_id, booking.seller_id, what="booking")
         return _booking_response(booking)
 
     @router.post("/api/v1/bookings/{booking_id}/respond")
-    def respond_to_booking(booking_id: str, body: RespondBody):
+    def respond_to_booking(
+        booking_id: str, body: RespondBody, caller: str = Depends(current_user)
+    ):
         booking = booking_repo.get_by_id(booking_id)
         if booking is None:
             raise HTTPException(status_code=404, detail="Booking not found.")
+        require_owner(caller, booking.seller_id, "booking request")
         if booking.status != BookingStatus.pending_approval:
             raise HTTPException(
                 status_code=400,
@@ -178,10 +188,12 @@ def build_booking_router(
         return _booking_response(booking)
 
     @router.post("/api/v1/bookings/{booking_id}/cancel")
-    def cancel_booking(booking_id: str, body: CancelBody):
+    def cancel_booking(booking_id: str, body: CancelBody, caller: str = Depends(current_user)):
         booking = booking_repo.get_by_id(booking_id)
         if booking is None:
             raise HTTPException(status_code=404, detail="Booking not found.")
+        require_party(caller, booking.buyer_id, booking.seller_id, what="booking")
+        require_owner(caller, body.cancelled_by, "cancellation")
         if booking.status in (BookingStatus.completed, BookingStatus.cancelled):
             raise HTTPException(
                 status_code=400,

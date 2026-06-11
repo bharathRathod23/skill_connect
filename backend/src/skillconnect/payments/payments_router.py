@@ -13,9 +13,10 @@ GET  /api/v1/payments/booking/{booking_id}  — get payment by booking
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, field_validator
 
+from skillconnect.auth import current_user, require_owner, require_party
 from skillconnect.payments.invoice import generate_invoice
 from skillconnect.payments.models import PaymentMethod, PaymentStatus, RefundStatus
 from skillconnect.payments.payment_gateway import (
@@ -76,7 +77,10 @@ def build_payments_router(
     router = APIRouter(tags=["payments"])
 
     @router.post("/api/v1/payments/initiate", status_code=201)
-    def initiate_payment(body: InitiatePaymentBody, response: Response):
+    def initiate_payment(
+        body: InitiatePaymentBody, response: Response, caller: str = Depends(current_user)
+    ):
+        require_owner(caller, body.buyer_id, "payment")
         # Idempotency: one live payment per booking. Re-initiating returns
         # the existing record instead of double-charging.
         existing = payment_repo.get_by_booking(body.booking_id)
@@ -103,10 +107,11 @@ def build_payments_router(
         return _payment_response(payment)
 
     @router.post("/api/v1/payments/{payment_id}/confirm")
-    def confirm_payment(payment_id: str):
+    def confirm_payment(payment_id: str, caller: str = Depends(current_user)):
         payment = payment_repo.get_by_id(payment_id)
         if payment is None:
             raise HTTPException(status_code=404, detail="Payment not found.")
+        require_owner(caller, payment.buyer_id, "payment")
         if payment.status != PaymentStatus.initiated:
             raise HTTPException(
                 status_code=400,
@@ -128,10 +133,11 @@ def build_payments_router(
         return _payment_response(payment)
 
     @router.post("/api/v1/payments/{payment_id}/release")
-    def release_payment(payment_id: str):
+    def release_payment(payment_id: str, caller: str = Depends(current_user)):
         payment = payment_repo.get_by_id(payment_id)
         if payment is None:
             raise HTTPException(status_code=404, detail="Payment not found.")
+        require_owner(caller, payment.seller_id, "payout")
         if payment.status != PaymentStatus.held_in_escrow:
             raise HTTPException(
                 status_code=400,
@@ -141,10 +147,11 @@ def build_payments_router(
         return _payment_response(payment)
 
     @router.post("/api/v1/payments/refund")
-    def refund_payment(body: RefundBody):
+    def refund_payment(body: RefundBody, caller: str = Depends(current_user)):
         payment = payment_repo.get_by_id(body.payment_id)
         if payment is None:
             raise HTTPException(status_code=404, detail="Payment not found.")
+        require_owner(caller, payment.buyer_id, "payment")
         if payment.status not in (PaymentStatus.held_in_escrow, PaymentStatus.initiated):
             raise HTTPException(
                 status_code=400,
@@ -219,17 +226,19 @@ def build_payments_router(
         return {"status": "ignored", "reason": f"unhandled event '{event_type}'"}
 
     @router.get("/api/v1/payments/booking/{booking_id}")
-    def get_payment_by_booking(booking_id: str):
+    def get_payment_by_booking(booking_id: str, caller: str = Depends(current_user)):
         payment = payment_repo.get_by_booking(booking_id)
         if payment is None:
             raise HTTPException(status_code=404, detail="Payment not found for booking.")
+        require_party(caller, payment.buyer_id, payment.seller_id, what="payment")
         return _payment_response(payment)
 
     @router.get("/api/v1/payments/{payment_id}")
-    def get_payment(payment_id: str):
+    def get_payment(payment_id: str, caller: str = Depends(current_user)):
         payment = payment_repo.get_by_id(payment_id)
         if payment is None:
             raise HTTPException(status_code=404, detail="Payment not found.")
+        require_party(caller, payment.buyer_id, payment.seller_id, what="payment")
         return _payment_response(payment)
 
     return router

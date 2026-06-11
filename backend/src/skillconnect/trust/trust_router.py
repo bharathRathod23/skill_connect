@@ -11,9 +11,10 @@ GET  /api/v1/strikes/{user_id}                   — get all strikes for a user
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from skillconnect.auth import current_user, require_admin, require_owner
 from skillconnect.trust.models import DisputeStatus, ReportReason, StrikeReason
 from skillconnect.trust.trust_repo import TrustRepo
 
@@ -83,7 +84,8 @@ def build_trust_router(trust_repo: TrustRepo) -> APIRouter:
     router = APIRouter(tags=["trust"])
 
     @router.post("/api/v1/reports", status_code=201)
-    def file_report(body: FileReportBody):
+    def file_report(body: FileReportBody, caller: str = Depends(current_user)):
+        require_owner(caller, body.reporter_id, "report")
         report = trust_repo.file_report(
             reporter_id=body.reporter_id,
             reported_id=body.reported_id,
@@ -93,7 +95,8 @@ def build_trust_router(trust_repo: TrustRepo) -> APIRouter:
         return _report_response(report)
 
     @router.post("/api/v1/disputes", status_code=201)
-    def create_dispute(body: CreateDisputeBody):
+    def create_dispute(body: CreateDisputeBody, caller: str = Depends(current_user)):
+        require_owner(caller, body.raised_by, "dispute")
         dispute = trust_repo.create_dispute(
             booking_id=body.booking_id,
             raised_by=body.raised_by,
@@ -103,14 +106,15 @@ def build_trust_router(trust_repo: TrustRepo) -> APIRouter:
         return _dispute_response(dispute)
 
     @router.get("/api/v1/disputes/{dispute_id}")
-    def get_dispute(dispute_id: str):
+    def get_dispute(dispute_id: str, caller: str = Depends(current_user)):
         dispute = trust_repo.get_dispute(dispute_id)
         if dispute is None:
             raise HTTPException(status_code=404, detail="Dispute not found.")
+        require_owner(caller, dispute.raised_by, "dispute")
         return _dispute_response(dispute)
 
     @router.post("/api/v1/strikes", status_code=201)
-    def add_strike(body: AddStrikeBody):
+    def add_strike(body: AddStrikeBody, _: None = Depends(require_admin)):
         strike = trust_repo.add_strike(
             user_id=body.user_id,
             reason=body.reason,
@@ -119,7 +123,8 @@ def build_trust_router(trust_repo: TrustRepo) -> APIRouter:
         return {"strike": _strike_response(strike), "suspended": strike.suspended}
 
     @router.get("/api/v1/strikes/{user_id}")
-    def get_strikes(user_id: str):
+    def get_strikes(user_id: str, caller: str = Depends(current_user)):
+        require_owner(caller, user_id, "strike record")
         strikes = trust_repo.get_strikes(user_id)
         return {"user_id": user_id, "strikes": [_strike_response(s) for s in strikes]}
 

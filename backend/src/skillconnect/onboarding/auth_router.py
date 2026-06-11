@@ -8,12 +8,11 @@ POST /api/v1/auth/otp/verify    — verify OTP, mint session token, create-or-fe
 """
 import re
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, field_validator
 
 from skillconnect.onboarding.otp_store import OTPStore
-from skillconnect.onboarding.session import mint_session_token
 from skillconnect.onboarding.sms import SMSGateway
 from skillconnect.onboarding.user_repo import UserRepo
 
@@ -74,7 +73,7 @@ def build_otp_router(
         return {"message": "OTP sent"}
 
     @router.post("/verify")
-    def verify_otp(body: _OTPVerifyBody):
+    def verify_otp(body: _OTPVerifyBody, request: Request):
         if not otp_store.verify(body.phone, body.otp):
             raise HTTPException(status_code=401, detail="Invalid or expired OTP.")
 
@@ -87,7 +86,7 @@ def build_otp_router(
             # "works" for the in-memory repo and is lost on a DB-backed one.
             user = user_repo.update_role(user.id, body.role)
 
-        token = mint_session_token(user.id)
+        token = request.app.state.auth.mint(user.id)
         return JSONResponse(
             status_code=201 if is_new else 200,
             content={

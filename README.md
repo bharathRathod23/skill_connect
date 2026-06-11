@@ -92,11 +92,26 @@ PYTHONPATH=src python3 -m pytest tests/ -v
 | Layer | Technology |
 |---|---|
 | API | FastAPI 0.115, Python 3.11+ |
-| Auth | SMS OTP (sandbox: 654321), JWT session tokens |
+| Auth | SMS OTP (sandbox: 654321) → signed JWT sessions (HS256, 24h); ownership enforced on every mutating endpoint |
 | DB | PostgreSQL + Flyway migrations |
 | Payments | Razorpay (Orders API + HMAC-verified webhook); stub gateway in sandbox |
 | Frontend | React 18, Vite, Ant Design |
-| Tests | pytest, 119 passing tests |
+| Tests | pytest, 137 passing tests |
+
+## Auth configuration
+
+| Env var | Purpose |
+|---|---|
+| `SKILLCONNECT_JWT_SECRET` | HMAC secret for session JWTs. **Required in production** — when unset, an ephemeral per-process secret is used (sessions die on restart) |
+| `SKILLCONNECT_JWT_TTL_MINUTES` | Session lifetime (default 1440 = 24h) |
+| `SKILLCONNECT_ADMIN_API_KEY` | Enables internal/admin endpoints (e.g. `POST /api/v1/strikes`) via the `X-Admin-Key` header; they return 503 until configured |
+| `SKILLCONNECT_CORS_ORIGINS` | Comma-separated allowed origins (default `http://localhost:5173`) |
+
+Clients authenticate by sending `Authorization: Bearer <session_token>` (the
+token returned by `POST /api/v1/auth/otp/verify`). Reads of public catalog
+data (listing detail/search/categories, seller listings, availability,
+listing reviews) need no token; everything else enforces ownership — you can
+only act as, and read for, the user your token belongs to.
 
 ## Payments configuration
 

@@ -8,9 +8,10 @@ PATCH /api/v1/users/{userId}/role — flip role between seller / buyer
 """
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from skillconnect.auth import current_user, require_owner
 from skillconnect.onboarding.user_repo import User, UserRepo
 
 _VALID_ROLES = {"seller", "buyer"}
@@ -36,14 +37,16 @@ def build_users_router(user_repo: UserRepo) -> APIRouter:
     router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
     @router.get("/{user_id}")
-    def get_user(user_id: str):
+    def get_user(user_id: str, caller: str = Depends(current_user)):
+        require_owner(caller, user_id, "account")
         user = user_repo.get_by_id(user_id)
         if user is None:
             raise HTTPException(status_code=404, detail="User not found.")
         return _user_response(user)
 
     @router.patch("/{user_id}/role")
-    def patch_user_role(user_id: str, body: _RolePatchBody):
+    def patch_user_role(user_id: str, body: _RolePatchBody, caller: str = Depends(current_user)):
+        require_owner(caller, user_id, "account")
         user = user_repo.update_role(user_id, body.role)
         if user is None:
             raise HTTPException(status_code=404, detail="User not found.")

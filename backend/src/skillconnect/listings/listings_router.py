@@ -14,9 +14,10 @@ GET    /api/v1/listings/categories             — list all skill categories
 """
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, field_validator
 
+from skillconnect.auth import current_user, require_owner
 from skillconnect.listings.listing_repo import ListingRepo
 from skillconnect.listings.models import LocationType, SkillCategory
 
@@ -139,7 +140,8 @@ def build_listings_router(listing_repo: ListingRepo) -> APIRouter:
         return {"listings": [_listing_response(l) for l in listings]}
 
     @router.post("", status_code=201)
-    def create_listing(body: CreateListingBody):
+    def create_listing(body: CreateListingBody, caller: str = Depends(current_user)):
+        require_owner(caller, body.seller_id, "seller account")
         listing = listing_repo.create(
             seller_id=body.seller_id,
             title=body.title,
@@ -160,8 +162,18 @@ def build_listings_router(listing_repo: ListingRepo) -> APIRouter:
             raise HTTPException(status_code=404, detail="Listing not found.")
         return _listing_response(listing)
 
+    def _owned_listing(listing_id: str, caller: str):
+        listing = listing_repo.get_by_id(listing_id)
+        if listing is None:
+            raise HTTPException(status_code=404, detail="Listing not found.")
+        require_owner(caller, listing.seller_id, "listing")
+        return listing
+
     @router.patch("/{listing_id}")
-    def update_listing(listing_id: str, body: UpdateListingBody):
+    def update_listing(
+        listing_id: str, body: UpdateListingBody, caller: str = Depends(current_user)
+    ):
+        _owned_listing(listing_id, caller)
         updates = {k: v for k, v in body.model_dump().items() if v is not None}
         listing = listing_repo.update(listing_id, **updates)
         if listing is None:
@@ -169,13 +181,15 @@ def build_listings_router(listing_repo: ListingRepo) -> APIRouter:
         return _listing_response(listing)
 
     @router.delete("/{listing_id}", status_code=204)
-    def delete_listing(listing_id: str):
+    def delete_listing(listing_id: str, caller: str = Depends(current_user)):
+        _owned_listing(listing_id, caller)
         deleted = listing_repo.delete(listing_id)
         if not deleted:
             raise HTTPException(status_code=404, detail="Listing not found.")
 
     @router.post("/{listing_id}/photos", status_code=201)
-    def add_photo(listing_id: str, body: AddPhotoBody):
+    def add_photo(listing_id: str, body: AddPhotoBody, caller: str = Depends(current_user)):
+        _owned_listing(listing_id, caller)
         photo = listing_repo.add_photo(listing_id, body.url)
         if photo is None:
             raise HTTPException(

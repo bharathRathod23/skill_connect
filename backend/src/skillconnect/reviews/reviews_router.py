@@ -10,9 +10,10 @@ POST /api/v1/reviews/{review_id}/flag            — flag a review
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
 
+from skillconnect.auth import current_user, require_owner
 from skillconnect.reviews.review_repo import InMemoryReviewRepo, ReviewRepo
 from skillconnect.listings.listing_repo import ListingRepo
 
@@ -62,7 +63,8 @@ def build_reviews_router(review_repo: ReviewRepo, listing_repo: ListingRepo) -> 
     router = APIRouter(tags=["reviews"])
 
     @router.post("/api/v1/reviews", status_code=201)
-    def create_review(body: CreateReviewBody):
+    def create_review(body: CreateReviewBody, caller: str = Depends(current_user)):
+        require_owner(caller, body.reviewer_id, "review")
         try:
             review = review_repo.create(
                 booking_id=body.booking_id,
@@ -96,7 +98,7 @@ def build_reviews_router(review_repo: ReviewRepo, listing_repo: ListingRepo) -> 
         return {"booking_id": booking_id, "reviews": [_review_response(r) for r in reviews]}
 
     @router.post("/api/v1/reviews/{review_id}/flag")
-    def flag_review(review_id: str):
+    def flag_review(review_id: str, caller: str = Depends(current_user)):
         review = review_repo.flag(review_id)
         if review is None:
             raise HTTPException(status_code=404, detail="Review not found.")

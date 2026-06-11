@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     """Environment-driven app settings (prefix: SKILLCONNECT_)."""
 
     database_url: str | None = None
+    jwt_secret: str | None = None
+    jwt_ttl_minutes: int = 1440  # 24h sessions
+    admin_api_key: str | None = None
 
     model_config = SettingsConfigDict(
         env_prefix="SKILLCONNECT_",
