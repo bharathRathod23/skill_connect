@@ -1,11 +1,48 @@
 const BASE = '/api/v1'
 
+// ── Session management ────────────────────────────────────────────────────────
+// The session JWT returned by /auth/otp/verify is stored in localStorage and
+// attached to every request. A 401 clears the session and notifies the app.
+
+const TOKEN_KEY = 'sc_session_token'
+const USER_KEY = 'sc_user_id'
+const ROLE_KEY = 'sc_user_role'
+
+export const getSession = () => ({
+  token: localStorage.getItem(TOKEN_KEY),
+  userId: localStorage.getItem(USER_KEY),
+  role: localStorage.getItem(ROLE_KEY),
+})
+
+function setSession({ token, userId, role }) {
+  localStorage.setItem(TOKEN_KEY, token)
+  localStorage.setItem(USER_KEY, userId)
+  if (role) localStorage.setItem(ROLE_KEY, role)
+}
+
+export function clearSession() {
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(USER_KEY)
+  localStorage.removeItem(ROLE_KEY)
+}
+
 async function request(method, path, body) {
+  const headers = { 'Content-Type': 'application/json' }
+  const token = localStorage.getItem(TOKEN_KEY)
+  if (token) headers['Authorization'] = `Bearer ${token}`
+
   const res = await fetch(`${BASE}${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   })
+
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    // Session expired or invalid — drop it and send the app back to login.
+    clearSession()
+    window.dispatchEvent(new CustomEvent('sc:unauthorized'))
+  }
+
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw { status: res.status, detail: data.detail ?? JSON.stringify(data) }
   return data
@@ -15,14 +52,20 @@ async function request(method, path, body) {
 export const requestOtp = (phone) =>
   request('POST', '/auth/otp/request', { phone })
 
-export const verifyOtp = (phone, otp, role) =>
-  request('POST', '/auth/otp/verify', { phone, otp, role })
+export const verifyOtp = async (phone, otp, role) => {
+  const data = await request('POST', '/auth/otp/verify', { phone, otp, role })
+  setSession({ token: data.session_token, userId: data.user_id, role: data.role })
+  return data
+}
 
 export const getUser = (userId) =>
   request('GET', `/users/${userId}`)
 
-export const patchRole = (userId, role) =>
-  request('PATCH', `/users/${userId}/role`, { role })
+export const patchRole = async (userId, role) => {
+  const data = await request('PATCH', `/users/${userId}/role`, { role })
+  localStorage.setItem(ROLE_KEY, data.role)
+  return data
+}
 
 // ── Listings ──────────────────────────────────────────────────────────────────
 export const getCategories = () =>
@@ -48,7 +91,7 @@ export const updateListing = (listingId, body) =>
   request('PATCH', `/listings/${listingId}`, body)
 
 export const deleteListing = (listingId) =>
-  fetch(`${BASE}/listings/${listingId}`, { method: 'DELETE' })
+  request('DELETE', `/listings/${listingId}`)
 
 export const addListingPhoto = (listingId, url) =>
   request('POST', `/listings/${listingId}/photos`, { url })
@@ -76,14 +119,23 @@ export const cancelBooking = (bookingId, cancelledBy) =>
   request('POST', `/bookings/${bookingId}/cancel`, { cancelled_by: cancelledBy })
 
 // ── Payments ──────────────────────────────────────────────────────────────────
-export const initiatePayment = (bookingId, method) =>
-  request('POST', `/payments/initiate`, { booking_id: bookingId, method })
+export const initiatePayment = (booking, method) =>
+  request('POST', `/payments/initiate`, {
+    booking_id: booking.booking_id,
+    buyer_id: booking.buyer_id,
+    seller_id: booking.seller_id,
+    amount_paise: booking.price_paise,
+    method,
+  })
 
 export const confirmPayment = (paymentId) =>
   request('POST', `/payments/${paymentId}/confirm`)
 
-export const requestRefund = (bookingId) =>
-  request('POST', `/payments/refund`, { booking_id: bookingId })
+export const requestRefund = (paymentId) =>
+  request('POST', `/payments/refund`, { payment_id: paymentId })
+
+export const getPaymentByBooking = (bookingId) =>
+  request('GET', `/payments/booking/${bookingId}`)
 
 // ── Chat ──────────────────────────────────────────────────────────────────────
 export const getMessages = (bookingId) =>

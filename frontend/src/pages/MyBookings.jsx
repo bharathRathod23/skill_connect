@@ -68,7 +68,7 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
   async function handlePay(booking) {
     setActing(a => ({ ...a, [booking.booking_id]: 'pay' }))
     try {
-      const payment = await initiatePayment(booking.booking_id, 'upi')
+      const payment = await initiatePayment(booking, 'upi')
       await confirmPayment(payment.payment_id ?? payment.id)
       antMessage.success('Payment successful!')
       load()

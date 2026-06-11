@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ConfigProvider } from 'antd'
+import { clearSession, getSession } from './api'
 import './App.css'
 
 import PhoneEntry     from './pages/PhoneEntry'
@@ -24,10 +25,16 @@ const theme = {
 }
 
 export default function App() {
-  const [screen,          setScreen]          = useState('phone')
+  // Restore a persisted session (JWT in localStorage) on page load.
+  const saved = getSession()
+  const hasSession = Boolean(saved.token && saved.userId)
+
+  const [screen,          setScreen]          = useState(
+    hasSession ? (saved.role === 'seller' ? 'my-listings' : 'search') : 'phone'
+  )
   const [phone,           setPhone]           = useState('')
-  const [userId,          setUserId]          = useState(null)
-  const [userRole,        setUserRole]        = useState(null)
+  const [userId,          setUserId]          = useState(hasSession ? saved.userId : null)
+  const [userRole,        setUserRole]        = useState(hasSession ? saved.role : null)
   const [selectedListing, setSelectedListing] = useState(null)
   const [selectedBooking, setSelectedBooking] = useState(null)
 
@@ -38,6 +45,7 @@ export default function App() {
   }
 
   function handleLogout() {
+    clearSession()
     setPhone('')
     setUserId(null)
     setUserRole(null)
@@ -45,6 +53,13 @@ export default function App() {
     setSelectedBooking(null)
     setScreen('phone')
   }
+
+  // The API layer fires this when a request returns 401 (expired/invalid
+  // session) — drop back to the login screen.
+  useEffect(() => {
+    window.addEventListener('sc:unauthorized', handleLogout)
+    return () => window.removeEventListener('sc:unauthorized', handleLogout)
+  }, [])
 
   function handleViewListing(listing) {
     setSelectedListing(listing)
