@@ -33,6 +33,27 @@ skill_connect/
 
 ## Running locally
 
+### Database (PostgreSQL via Docker)
+
+```bash
+cd backend
+docker compose up -d postgres postgres_test   # dev DB :5432, test DB :5433
+flyway -configFiles=flyway.conf migrate        # apply migrations V1..V9
+```
+
+> If another Postgres already owns port 5432 on your machine, remap the dev
+> DB in a gitignored `docker-compose.override.yml` and point Flyway at it via
+> `flyway.conf.local`, e.g. `flyway -configFiles=flyway.conf,flyway.conf.local migrate`.
+
+The API uses Postgres when `SKILLCONNECT_DATABASE_URL` is set (put it in
+`backend/.env`, which is gitignored) and falls back to in-memory repos when
+unset. The same variable pointed at a managed Postgres (e.g. Supabase's
+session-pooler URI) moves the app to the cloud with zero code changes:
+
+```bash
+SKILLCONNECT_DATABASE_URL=postgresql://skillconnect:skillconnect@localhost:5432/skillconnect
+```
+
 ### Backend
 
 ```bash

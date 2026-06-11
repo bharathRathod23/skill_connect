@@ -27,11 +27,13 @@ import os
 
 from fastapi import FastAPI
 
+from skillconnect.db import create_db_engine, get_settings
 from skillconnect.listings.listing_repo import InMemoryListingRepo, ListingRepo
 from skillconnect.listings.listings_router import build_listings_router
 from skillconnect.onboarding.auth_router import build_otp_router
 from skillconnect.onboarding.otp_store import InMemoryOTPStore, OTPStore
 from skillconnect.onboarding.sms import FakeSMSGateway, RealSMSGateway, SMSGateway
+from skillconnect.onboarding.postgres_repo import PostgresUserRepo
 from skillconnect.onboarding.user_repo import InMemoryUserRepo, UserRepo
 from skillconnect.onboarding.users_router import build_users_router
 
@@ -103,8 +105,19 @@ def create_app(
             else RealSMSGateway()
         )
     _sms = sms_gateway
+
+    # Storage backend: Postgres when SKILLCONNECT_DATABASE_URL is set
+    # (local Docker, Supabase, RDS — any Postgres), in-memory otherwise.
+    _settings = get_settings()
+    _engine = create_db_engine(_settings.database_url) if _settings.database_url else None
+
     _otp = otp_store if otp_store is not None else InMemoryOTPStore()
-    _users = user_repo if user_repo is not None else InMemoryUserRepo()
+    if user_repo is not None:
+        _users = user_repo
+    elif _engine is not None:
+        _users = PostgresUserRepo(_engine)
+    else:
+        _users = InMemoryUserRepo()
     _listings = listing_repo if listing_repo is not None else InMemoryListingRepo()
     _bookings = booking_repo if booking_repo is not None else InMemoryBookingRepo()
     _availability = availability_repo if availability_repo is not None else InMemoryAvailabilityRepo()

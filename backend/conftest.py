@@ -3,6 +3,11 @@ import subprocess
 import psycopg2
 import pytest
 
+# Tests must never pick up a real DATABASE_URL from the environment or
+# backend/.env — create_app() in unit tests stays in-memory; the Postgres
+# contract tests in tests/persistence/ wire their engine explicitly.
+os.environ["SKILLCONNECT_DATABASE_URL"] = ""
+
 DB_DSN = os.environ.get(
     "SKILLCONNECT_TEST_DB_DSN",
     "dbname=skillconnect_test host=localhost port=5433 user=skillconnect password=skillconnect",

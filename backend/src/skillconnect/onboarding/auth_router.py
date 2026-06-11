@@ -83,7 +83,9 @@ def build_otp_router(
         if is_new:
             user = user_repo.create(body.phone, role=body.role)
         elif body.role is not None:
-            user.role = body.role
+            # Persist through the repo — direct dataclass mutation only
+            # "works" for the in-memory repo and is lost on a DB-backed one.
+            user = user_repo.update_role(user.id, body.role)
 
         token = mint_session_token(user.id)
         return JSONResponse(
