@@ -96,7 +96,7 @@ PYTHONPATH=src python3 -m pytest tests/ -v
 | DB | PostgreSQL + Flyway migrations |
 | Payments | Razorpay (Orders API + HMAC-verified webhook); stub gateway in sandbox |
 | Frontend | React 18, Vite, Ant Design |
-| Tests | pytest, 79 passing tests |
+| Tests | pytest, 119 passing tests |
 
 ## Payments configuration
 

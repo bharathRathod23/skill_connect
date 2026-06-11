@@ -44,6 +44,16 @@ from skillconnect.booking.booking_repo import (
     InMemoryBookingRepo,
 )
 from skillconnect.booking.booking_router import build_booking_router
+from skillconnect.booking.postgres_repo import (
+    PostgresAvailabilityRepo,
+    PostgresBookingRepo,
+)
+from skillconnect.chat.postgres_repo import PostgresChatRepo
+from skillconnect.listings.postgres_repo import PostgresListingRepo
+from skillconnect.payments.postgres_repo import PostgresPaymentRepo
+from skillconnect.reviews.postgres_repo import PostgresReviewRepo
+from skillconnect.revenue.postgres_repo import PostgresRevenueRepo
+from skillconnect.trust.postgres_repo import PostgresTrustRepo
 from skillconnect.payments.payment_repo import InMemoryPaymentRepo, PaymentRepo
 from skillconnect.payments.payment_gateway import (
     PaymentGateway,
@@ -111,27 +121,30 @@ def create_app(
     _settings = get_settings()
     _engine = create_db_engine(_settings.database_url) if _settings.database_url else None
 
+    def _pick(injected, postgres_cls, inmemory_cls):
+        """Explicit injection wins; else Postgres when configured; else in-memory."""
+        if injected is not None:
+            return injected
+        if _engine is not None:
+            return postgres_cls(_engine)
+        return inmemory_cls()
+
     _otp = otp_store if otp_store is not None else InMemoryOTPStore()
-    if user_repo is not None:
-        _users = user_repo
-    elif _engine is not None:
-        _users = PostgresUserRepo(_engine)
-    else:
-        _users = InMemoryUserRepo()
-    _listings = listing_repo if listing_repo is not None else InMemoryListingRepo()
-    _bookings = booking_repo if booking_repo is not None else InMemoryBookingRepo()
-    _availability = availability_repo if availability_repo is not None else InMemoryAvailabilityRepo()
-    _payments = payment_repo if payment_repo is not None else InMemoryPaymentRepo()
+    _users = _pick(user_repo, PostgresUserRepo, InMemoryUserRepo)
+    _listings = _pick(listing_repo, PostgresListingRepo, InMemoryListingRepo)
+    _bookings = _pick(booking_repo, PostgresBookingRepo, InMemoryBookingRepo)
+    _availability = _pick(availability_repo, PostgresAvailabilityRepo, InMemoryAvailabilityRepo)
+    _payments = _pick(payment_repo, PostgresPaymentRepo, InMemoryPaymentRepo)
     _gateway = payment_gateway if payment_gateway is not None else _default_payment_gateway()
     _webhook_secret = (
         payment_webhook_secret
         if payment_webhook_secret is not None
         else os.getenv("RAZORPAY_WEBHOOK_SECRET")
     )
-    _chat = chat_repo if chat_repo is not None else InMemoryChatRepo()
-    _reviews = review_repo if review_repo is not None else InMemoryReviewRepo()
-    _trust = trust_repo if trust_repo is not None else InMemoryTrustRepo()
-    _revenue = revenue_repo if revenue_repo is not None else InMemoryRevenueRepo()
+    _chat = _pick(chat_repo, PostgresChatRepo, InMemoryChatRepo)
+    _reviews = _pick(review_repo, PostgresReviewRepo, InMemoryReviewRepo)
+    _trust = _pick(trust_repo, PostgresTrustRepo, InMemoryTrustRepo)
+    _revenue = _pick(revenue_repo, PostgresRevenueRepo, InMemoryRevenueRepo)
 
     app.include_router(build_otp_router(_sms, _otp, _users))
     app.include_router(build_users_router(_users))

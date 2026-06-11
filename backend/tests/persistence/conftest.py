@@ -39,9 +39,16 @@ def pg_engine():
     subprocess.run(["flyway", *_FLYWAY_TEST_ARGS, "clean"], check=True, capture_output=True)
 
 
+_ALL_TABLES = (
+    "users, listings, listing_photos, bookings, availability_slots, "
+    "availability_blocked_dates, payments, gst_invoices, messages, reviews, "
+    "reports, strikes, disputes, subscriptions"
+)
+
+
 @pytest.fixture
 def clean_tables(pg_engine):
     """Truncate mutable tables before each test for isolation."""
     with pg_engine.begin() as conn:
-        conn.execute(text("TRUNCATE TABLE users CASCADE"))
+        conn.execute(text(f"TRUNCATE TABLE {_ALL_TABLES} CASCADE"))
     yield pg_engine
