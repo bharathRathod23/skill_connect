@@ -73,6 +73,20 @@ PYTHONPATH=src python3 -m pytest tests/ -v
 | API | FastAPI 0.115, Python 3.11+ |
 | Auth | SMS OTP (sandbox: 654321), JWT session tokens |
 | DB | PostgreSQL + Flyway migrations |
-| Payments | Stub gateway (swap in Razorpay for production) |
+| Payments | Razorpay (Orders API + HMAC-verified webhook); stub gateway in sandbox |
 | Frontend | React 18, Vite, Ant Design |
-| Tests | pytest, 34 passing tests |
+| Tests | pytest, 79 passing tests |
+
+## Payments configuration
+
+| Env var | Purpose |
+|---|---|
+| `SKILLCONNECT_PAYMENT_BACKEND` | `razorpay` for the real gateway; unset/anything else = sandbox stub |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | API credentials (required when backend is `razorpay`; fails fast if missing) |
+| `RAZORPAY_WEBHOOK_SECRET` | Secret for verifying `X-Razorpay-Signature` on `POST /api/v1/payments/webhook` (endpoint returns 503 until configured) |
+
+Webhook events handled (idempotently): `payment.captured` → escrow + GST
+invoice, `payment.failed` → failed, `refund.processed` → refunded.
+`POST /api/v1/payments/initiate` is idempotent per booking — re-initiating an
+existing non-failed payment returns the existing record (HTTP 200) instead of
+double-charging.

@@ -31,6 +31,9 @@ class PaymentRepo(ABC):
     def get_by_booking(self, booking_id: str) -> Optional[Payment]: ...
 
     @abstractmethod
+    def get_by_gateway_ref(self, gateway_ref: str) -> Optional[Payment]: ...
+
+    @abstractmethod
     def update_status(self, payment_id: str, status: PaymentStatus) -> Optional[Payment]: ...
 
     @abstractmethod
@@ -77,6 +80,12 @@ class InMemoryPaymentRepo(PaymentRepo):
     def get_by_booking(self, booking_id: str) -> Optional[Payment]:
         for payment in self._payments.values():
             if payment.booking_id == booking_id:
+                return payment
+        return None
+
+    def get_by_gateway_ref(self, gateway_ref: str) -> Optional[Payment]:
+        for payment in self._payments.values():
+            if payment.gateway_ref == gateway_ref:
                 return payment
         return None
 

@@ -43,7 +43,11 @@ from skillconnect.booking.booking_repo import (
 )
 from skillconnect.booking.booking_router import build_booking_router
 from skillconnect.payments.payment_repo import InMemoryPaymentRepo, PaymentRepo
-from skillconnect.payments.payment_gateway import PaymentGateway, StubPaymentGateway
+from skillconnect.payments.payment_gateway import (
+    PaymentGateway,
+    RazorpayGateway,
+    StubPaymentGateway,
+)
 from skillconnect.payments.payments_router import build_payments_router
 from skillconnect.chat.chat_repo import ChatRepo, InMemoryChatRepo
 from skillconnect.chat.chat_router import build_chat_router
@@ -53,6 +57,25 @@ from skillconnect.trust.trust_repo import InMemoryTrustRepo, TrustRepo
 from skillconnect.trust.trust_router import build_trust_router
 from skillconnect.revenue.revenue_repo import InMemoryRevenueRepo, RevenueRepo
 from skillconnect.revenue.revenue_router import build_revenue_router
+
+
+def _default_payment_gateway() -> PaymentGateway:
+    """Select the payment gateway from SKILLCONNECT_PAYMENT_BACKEND.
+
+    - ``razorpay``: real Razorpay adapter; requires RAZORPAY_KEY_ID and
+      RAZORPAY_KEY_SECRET (fails fast if missing).
+    - anything else (default): always-succeeding stub for sandbox/tests.
+    """
+    if os.getenv("SKILLCONNECT_PAYMENT_BACKEND") == "razorpay":
+        key_id = os.getenv("RAZORPAY_KEY_ID", "")
+        key_secret = os.getenv("RAZORPAY_KEY_SECRET", "")
+        if not key_id or not key_secret:
+            raise RuntimeError(
+                "SKILLCONNECT_PAYMENT_BACKEND=razorpay requires "
+                "RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to be set."
+            )
+        return RazorpayGateway(key_id=key_id, key_secret=key_secret)
+    return StubPaymentGateway()
 
 
 def create_app(
@@ -68,6 +91,7 @@ def create_app(
     review_repo: ReviewRepo | None = None,
     trust_repo: TrustRepo | None = None,
     revenue_repo: RevenueRepo | None = None,
+    payment_webhook_secret: str | None = None,
 ) -> FastAPI:
     """Create and return a configured FastAPI application instance."""
     app = FastAPI(title="SkillConnect API", version="0.3.0")
@@ -85,7 +109,12 @@ def create_app(
     _bookings = booking_repo if booking_repo is not None else InMemoryBookingRepo()
     _availability = availability_repo if availability_repo is not None else InMemoryAvailabilityRepo()
     _payments = payment_repo if payment_repo is not None else InMemoryPaymentRepo()
-    _gateway = payment_gateway if payment_gateway is not None else StubPaymentGateway()
+    _gateway = payment_gateway if payment_gateway is not None else _default_payment_gateway()
+    _webhook_secret = (
+        payment_webhook_secret
+        if payment_webhook_secret is not None
+        else os.getenv("RAZORPAY_WEBHOOK_SECRET")
+    )
     _chat = chat_repo if chat_repo is not None else InMemoryChatRepo()
     _reviews = review_repo if review_repo is not None else InMemoryReviewRepo()
     _trust = trust_repo if trust_repo is not None else InMemoryTrustRepo()
@@ -95,7 +124,7 @@ def create_app(
     app.include_router(build_users_router(_users))
     app.include_router(build_listings_router(_listings))
     app.include_router(build_booking_router(_bookings, _availability))
-    app.include_router(build_payments_router(_payments, _gateway))
+    app.include_router(build_payments_router(_payments, _gateway, _webhook_secret))
     app.include_router(build_chat_router(_chat))
     app.include_router(build_reviews_router(_reviews, _listings))
     app.include_router(build_trust_router(_trust))
