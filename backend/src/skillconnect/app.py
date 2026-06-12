@@ -152,7 +152,7 @@ def create_app(
         allow_origins=_origins,
         allow_credentials=True,
         allow_methods=["*"],
-        allow_headers=["Authorization", "Content-Type", "X-Admin-Key"],
+        allow_headers=["Authorization", "Content-Type", "X-Admin-Key", "X-Client-Version"],
     )
 
     def _pick(injected, postgres_cls, inmemory_cls):

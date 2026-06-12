@@ -1,4 +1,5 @@
 const BASE = '/api/v1'
+const CLIENT_VERSION = 'web-0.4.1' // bump when auth/session behavior changes
 
 // ── Session management ────────────────────────────────────────────────────────
 // The session JWT returned by /auth/otp/verify is stored in localStorage and
@@ -27,7 +28,7 @@ export function clearSession() {
 }
 
 async function request(method, path, body) {
-  const headers = { 'Content-Type': 'application/json' }
+  const headers = { 'Content-Type': 'application/json', 'X-Client-Version': CLIENT_VERSION }
   const token = localStorage.getItem(TOKEN_KEY)
   if (token) headers['Authorization'] = `Bearer ${token}`
 

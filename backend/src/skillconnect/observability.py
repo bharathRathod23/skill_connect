@@ -47,8 +47,9 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             raise
         duration_ms = (time.perf_counter() - start) * 1000
         logger.info(
-            "method=%s path=%s status=%s duration_ms=%.1f request_id=%s",
+            "method=%s path=%s status=%s duration_ms=%.1f request_id=%s client=%s",
             request.method, request.url.path, response.status_code, duration_ms, request_id,
+            request.headers.get("X-Client-Version", "-"),
         )
         response.headers["X-Request-ID"] = request_id
         return response
