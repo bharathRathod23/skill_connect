@@ -79,6 +79,8 @@ class CreateBookingBody(BaseModel):
     instant: bool = False
     notes: str = ""
     address: str = ""
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
 
     @field_validator("duration_minutes")
     @classmethod
@@ -138,6 +140,8 @@ def _booking_response(booking, listing=None, buyer=None, seller=None) -> dict:
         "notes": booking.notes,
         "cancellation_reason": booking.cancellation_reason,
         "address": booking.address,
+        "latitude": booking.latitude,
+        "longitude": booking.longitude,
     }
 
 
@@ -200,6 +204,7 @@ def build_booking_router(
         # buyer_home -> buyer must provide it; seller_location -> comes from
         # the listing (which is validated to carry one); online -> none.
         address = body.address.strip()
+        latitude, longitude = body.latitude, body.longitude
         if body.session_location == SessionLocation.buyer_home and not address:
             raise HTTPException(
                 status_code=422,
@@ -209,6 +214,8 @@ def build_booking_router(
         if body.session_location == SessionLocation.seller_location:
             listing = listing_repo.get_by_id(body.listing_id)
             address = (listing.address if listing else "") or address
+            if listing and listing.latitude is not None:
+                latitude, longitude = listing.latitude, listing.longitude
             if not address:
                 raise HTTPException(
                     status_code=422,
@@ -217,6 +224,7 @@ def build_booking_router(
                 )
         if body.session_location == SessionLocation.online:
             address = ""
+            latitude = longitude = None
 
         booking = booking_repo.create(
             listing_id=body.listing_id,
@@ -230,6 +238,8 @@ def build_booking_router(
             instant=body.instant,
             notes=body.notes,
             address=address,
+            latitude=latitude,
+            longitude=longitude,
         )
         return _enriched(booking)
 

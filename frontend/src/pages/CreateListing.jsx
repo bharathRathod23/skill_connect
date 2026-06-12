@@ -18,7 +18,7 @@ export default function CreateListing({ userId, onCreated, onBack, onNavigate, o
   const [submitting, setSubmitting] = useState(false)
   const [created, setCreated]       = useState(null)
   const [error, setError]           = useState('')
-  const [form, setForm] = useState({ title:'', description:'', category:'', duration_minutes:'', price_inr:'', location_type:'', city:'', address:'', languages:'' })
+  const [form, setForm] = useState({ title:'', description:'', category:'', duration_minutes:'', price_inr:'', location_type:'', city:'', address:'', latitude:null, longitude:null, languages:'' })
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.value }))
 
   async function handleSubmit(e) {
@@ -27,7 +27,7 @@ export default function CreateListing({ userId, onCreated, onBack, onNavigate, o
     if (form.location_type === 'seller_location' && !form.address.trim()) { setError('Please add your address — buyers need to know where to come for the session.'); return }
     setSubmitting(true)
     try {
-      const result = await createListing({ seller_id: userId, title: form.title, description: form.description, category: form.category, duration_minutes: Number(form.duration_minutes) || 60, price_paise: Math.round(Number(form.price_inr) * 100), location_type: form.location_type, city: form.city, address: form.address.trim(), languages: form.languages ? form.languages.split(',').map(s=>s.trim()).filter(Boolean) : [] })
+      const result = await createListing({ seller_id: userId, title: form.title, description: form.description, category: form.category, duration_minutes: Number(form.duration_minutes) || 60, price_paise: Math.round(Number(form.price_inr) * 100), location_type: form.location_type, city: form.city, address: form.address.trim(), latitude: form.latitude, longitude: form.longitude, languages: form.languages ? form.languages.split(',').map(s=>s.trim()).filter(Boolean) : [] })
       setCreated(result)
     } catch(err) { setError(err.detail ?? 'Failed to create listing.') }
     finally { setSubmitting(false) }
@@ -89,7 +89,19 @@ export default function CreateListing({ userId, onCreated, onBack, onNavigate, o
               <div className="form-group"><label>Languages Spoken</label><input placeholder="Hindi, English" value={form.languages} onChange={set('languages')} /><div className="form-hint">Comma-separated</div></div>
             </div>
             {form.location_type === 'seller_location' && (
-              <div className="form-group"><label>Your Address *</label><textarea rows={2} placeholder="Full address where buyers will come for the session" value={form.address} onChange={set('address')} style={{resize:'vertical'}} required /><div className="form-hint">Shared with buyers so they know where the session happens</div></div>
+              <div className="form-group"><label>Your Address *</label><textarea rows={2} placeholder="Full address where buyers will come for the session" value={form.address} onChange={set('address')} style={{resize:'vertical'}} required /><div className="form-hint">Shared with buyers so they know where the session happens</div>
+                <button type="button" className="btn-ghost" style={{fontSize:12,marginTop:8}}
+                  onClick={() => {
+                    if (!navigator.geolocation) { setError('Location is not supported by this browser.'); return }
+                    navigator.geolocation.getCurrentPosition(
+                      pos => setForm(f => ({ ...f, latitude: pos.coords.latitude, longitude: pos.coords.longitude })),
+                      () => setError('Could not read your location — please allow location access.'),
+                    )
+                  }}>
+                  {form.latitude ? '✅ Exact location pinned' : '📍 Pin my exact location (recommended)'}
+                </button>
+                <div className="form-hint">If you're at this address now, pinning makes buyer navigation exact.</div>
+              </div>
             )}
           </div>
 

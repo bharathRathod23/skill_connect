@@ -19,7 +19,7 @@ from skillconnect.booking.models import (
 
 _BOOKING_COLUMNS = (
     "id, listing_id, buyer_id, seller_id, slot_date, slot_time, duration_minutes, "
-    "price_paise, session_location, status, instant, notes, cancellation_reason, address"
+    "price_paise, session_location, status, instant, notes, cancellation_reason, address, latitude, longitude"
 )
 
 
@@ -39,6 +39,8 @@ def _row_to_booking(row) -> Booking:
         notes=row.notes,
         cancellation_reason=row.cancellation_reason,
         address=row.address,
+        latitude=row.latitude,
+        longitude=row.longitude,
     )
 
 
@@ -59,6 +61,8 @@ class PostgresBookingRepo(BookingRepo):
         instant: bool,
         notes: str,
         address: str = "",
+        latitude: float | None = None,
+        longitude: float | None = None,
     ) -> Booking:
         status = BookingStatus.confirmed if instant else BookingStatus.pending_approval
         with self._engine.begin() as conn:
@@ -66,12 +70,12 @@ class PostgresBookingRepo(BookingRepo):
                 text(
                     "INSERT INTO bookings (listing_id, buyer_id, seller_id, slot_date, "
                     "slot_time, duration_minutes, price_paise, session_location, status, "
-                    "instant, notes, address) "
+                    "instant, notes, address, latitude, longitude) "
                     "VALUES (CAST(:listing_id AS uuid), CAST(:buyer_id AS uuid), "
                     "CAST(:seller_id AS uuid), CAST(:slot_date AS date), :slot_time, "
                     ":duration_minutes, :price_paise, "
                     "CAST(:session_location AS session_location_type), "
-                    "CAST(:status AS booking_status), :instant, :notes, :address) "
+                    "CAST(:status AS booking_status), :instant, :notes, :address, :latitude, :longitude) "
                     f"RETURNING {_BOOKING_COLUMNS}"
                 ),
                 {
@@ -87,6 +91,8 @@ class PostgresBookingRepo(BookingRepo):
                     "instant": instant,
                     "notes": notes,
                     "address": address,
+                    "latitude": latitude,
+                    "longitude": longitude,
                 },
             ).one()
         return _row_to_booking(row)

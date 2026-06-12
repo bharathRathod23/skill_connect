@@ -53,6 +53,8 @@ class Listing:
     location_type: LocationType
     city: str
     address: str = ''   # required when location_type == seller_location
+    latitude: Optional[float] = None    # exact pin for the address (optional)
+    longitude: Optional[float] = None
     languages: list[str] = field(default_factory=list)
     status: ListingStatus = ListingStatus.active
     avg_rating: Optional[float] = None

@@ -32,6 +32,8 @@ class BookingRepo(ABC):
         instant: bool,
         notes: str,
         address: str = "",
+        latitude: float | None = None,
+        longitude: float | None = None,
     ) -> Booking: ...
 
     @abstractmethod
@@ -66,6 +68,8 @@ class InMemoryBookingRepo(BookingRepo):
         instant: bool,
         notes: str,
         address: str = "",
+        latitude: float | None = None,
+        longitude: float | None = None,
     ) -> Booking:
         status = BookingStatus.confirmed if instant else BookingStatus.pending_approval
         booking = Booking(
@@ -82,6 +86,8 @@ class InMemoryBookingRepo(BookingRepo):
             instant=instant,
             notes=notes,
             address=address,
+            latitude=latitude,
+            longitude=longitude,
         )
         self._bookings[booking.id] = booking
         return booking

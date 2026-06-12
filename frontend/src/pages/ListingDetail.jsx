@@ -24,7 +24,7 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
   const [bookingDone, setBookingDone] = useState(null)
   const [formErr, setFormErr]         = useState('')
   const [form, setForm]               = useState({
-    slot_date: '', slot_time: '', session_location: 'buyer_home', notes: '', address: '',
+    slot_date: '', slot_time: '', session_location: 'buyer_home', notes: '', address: '', latitude: null, longitude: null,
   })
 
   useEffect(() => {
@@ -67,6 +67,8 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
         instant:          false,
         notes:            form.notes,
         address:          form.address.trim(),
+        latitude:         form.latitude,
+        longitude:        form.longitude,
       })
       setBookingDone(result.booking_id ?? result.id ?? 'created')
       setModalOpen(false)
@@ -265,6 +267,16 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
                 <label>Your Address *</label>
                 <textarea rows={2} placeholder="Full address where the seller should come"
                   value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} />
+                <button type="button" className="btn-ghost" style={{ fontSize: 12, marginTop: 8 }}
+                  onClick={() => {
+                    if (!navigator.geolocation) { setFormErr('Location is not supported by this browser.'); return }
+                    navigator.geolocation.getCurrentPosition(
+                      pos => setForm(f => ({ ...f, latitude: pos.coords.latitude, longitude: pos.coords.longitude })),
+                      () => setFormErr('Could not read your location — please allow location access.'),
+                    )
+                  }}>
+                  {form.latitude ? '✅ Exact location pinned' : '📍 Pin my exact location (recommended)'}
+                </button>
               </div>
             )}
             {form.session_location === 'seller_location' && listing.address && (
@@ -275,7 +287,7 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
                 📍 Session at the seller's location: <strong>{listing.address}</strong>
                 {' '}
                 <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(listing.address)}`}
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${listing.latitude != null ? `${listing.latitude},${listing.longitude}` : encodeURIComponent(listing.address)}`}
                   target="_blank" rel="noopener noreferrer"
                   style={{ color: '#6d28d9', fontWeight: 700, whiteSpace: 'nowrap' }}
                 >

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Optional
 
 
 class BookingStatus(str, Enum):
@@ -36,6 +37,8 @@ class Booking:
     notes: str = ""
     cancellation_reason: str = ""
     address: str = ""  # where the session happens (resolved at booking time)
+    latitude: Optional[float] = None    # exact pin for the session address
+    longitude: Optional[float] = None
 
 
 @dataclass

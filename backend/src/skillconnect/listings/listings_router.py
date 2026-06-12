@@ -34,7 +34,23 @@ class CreateListingBody(BaseModel):
     location_type: LocationType
     city: str
     address: str = ""
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     languages: list[str] = []
+
+    @field_validator("latitude")
+    @classmethod
+    def valid_lat(cls, v):
+        if v is not None and not -90 <= v <= 90:
+            raise ValueError("latitude must be between -90 and 90")
+        return v
+
+    @field_validator("longitude")
+    @classmethod
+    def valid_lng(cls, v):
+        if v is not None and not -180 <= v <= 180:
+            raise ValueError("longitude must be between -180 and 180")
+        return v
 
     @model_validator(mode="after")
     def address_required_at_seller_location(self):
@@ -77,6 +93,8 @@ class UpdateListingBody(BaseModel):
     location_type: Optional[LocationType] = None
     city: Optional[str] = None
     address: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     languages: Optional[list[str]] = None
 
 
@@ -104,6 +122,8 @@ def _listing_response(listing) -> dict:
         "location_type": listing.location_type,
         "city": listing.city,
         "address": listing.address,
+        "latitude": listing.latitude,
+        "longitude": listing.longitude,
         "languages": listing.languages,
         "status": listing.status,
         "avg_rating": listing.avg_rating,
@@ -165,6 +185,8 @@ def build_listings_router(listing_repo: ListingRepo) -> APIRouter:
             location_type=body.location_type,
             city=body.city,
             address=body.address,
+            latitude=body.latitude,
+            longitude=body.longitude,
             languages=body.languages,
         )
         return _listing_response(listing)

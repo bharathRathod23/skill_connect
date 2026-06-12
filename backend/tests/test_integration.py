@@ -309,6 +309,49 @@ def test_seller_location_booking_uses_listing_address(client, seller, buyer):
     assert r.json()["address"] == "Studio 7, Indiranagar, Bengaluru"
 
 
+def test_coordinates_flow_from_listing_to_booking(client, seller, buyer):
+    """Exact pins beat fuzzy geocoding: listing coordinates are copied onto
+    seller_location bookings; buyer coordinates are stored on buyer_home."""
+    seller_id, seller_h = seller
+    buyer_id, buyer_h = buyer
+    lid = client.post("/api/v1/listings", json={
+        **base_listing(seller_id),
+        "location_type": "seller_location",
+        "address": "Studio 7, Indiranagar, Bengaluru",
+        "latitude": 12.9716, "longitude": 77.6412,
+    }, headers=seller_h).json()["listing_id"]
+
+    r = client.post("/api/v1/bookings", json={
+        "listing_id": lid, "buyer_id": buyer_id, "seller_id": seller_id,
+        "slot_date": "2026-09-25", "slot_time": "10:00",
+        "duration_minutes": 60, "price_paise": 80000,
+        "session_location": "seller_location", "instant": True, "notes": "",
+    }, headers=buyer_h)
+    assert r.status_code == 201
+    assert r.json()["latitude"] == 12.9716
+    assert r.json()["longitude"] == 77.6412
+
+    # buyer_home: buyer's own pin is stored
+    lid2 = make_listing(client, seller)
+    r2 = client.post("/api/v1/bookings", json={
+        "listing_id": lid2, "buyer_id": buyer_id, "seller_id": seller_id,
+        "slot_date": "2026-09-26", "slot_time": "10:00",
+        "duration_minutes": 60, "price_paise": 80000,
+        "session_location": "buyer_home", "instant": True, "notes": "",
+        "address": "Flat 9, Koramangala", "latitude": 12.9352, "longitude": 77.6245,
+    }, headers=buyer_h)
+    assert r2.status_code == 201
+    assert r2.json()["latitude"] == 12.9352
+
+
+def test_invalid_coordinates_rejected(client, seller):
+    seller_id, headers = seller
+    r = client.post("/api/v1/listings", json={
+        **base_listing(seller_id), "latitude": 123.0, "longitude": 77.0,
+    }, headers=headers)
+    assert r.status_code == 422
+
+
 def test_online_booking_needs_no_address(client, seller, buyer):
     lid = make_listing(client, seller)
     buyer_id, buyer_h = buyer

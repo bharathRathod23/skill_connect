@@ -329,7 +329,7 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
               {detail.address && (
                 <DetailRow label="Address">
                   <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(detail.address)}`}
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${detail.latitude != null ? `${detail.latitude},${detail.longitude}` : encodeURIComponent(detail.address)}`}
                     target="_blank" rel="noopener noreferrer"
                     title="Open directions in Google Maps"
                     style={{ color: '#6d28d9', textDecoration: 'none' }}
