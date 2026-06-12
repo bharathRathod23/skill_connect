@@ -1,5 +1,5 @@
 const BASE = '/api/v1'
-const CLIENT_VERSION = 'web-0.4.3' // bump when auth/session behavior changes
+const CLIENT_VERSION = 'web-0.4.4' // bump when auth/session behavior changes
 
 // Diagnostic state for session-storage triage (module-scoped: survives
 // SPA navigation, resets on page reload).
@@ -62,7 +62,13 @@ async function request(method, path, body) {
     'X-Client-Version': CLIENT_VERSION,
     'X-Client-Diag': `${sessionDiag}|${readDiag}`,
   }
-  if (token) headers['Authorization'] = `Bearer ${token}`
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`
+    // Some corporate proxies/extensions strip Authorization while letting
+    // custom headers through — send the token both ways; the backend
+    // accepts either.
+    headers['X-Session-Token'] = token
+  }
 
   const res = await fetch(`${BASE}${path}`, {
     method,

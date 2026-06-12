@@ -60,20 +60,29 @@ def current_user(request: Request) -> str:
         raise HTTPException(status_code=500, detail="Auth service not configured.")
     header = request.headers.get("Authorization", "")
     scheme, _, token = header.partition(" ")
-    if scheme.lower() != "bearer" or not token:
-        logger.info(
-            "auth_reject reason=missing_header path=%s header_present=%s "
-            "header_names=%s referer=%s ua=%s",
-            request.url.path, bool(header),
-            ",".join(request.headers.keys()),
-            request.headers.get("referer", "-"),
-            request.headers.get("user-agent", "-")[:60],
-        )
-        raise HTTPException(
-            status_code=401,
-            detail="Missing bearer token. Authenticate via /api/v1/auth/otp/verify.",
-        )
-    return auth_service.verify(token)
+    if scheme.lower() == "bearer" and token:
+        return auth_service.verify(token)
+
+    # Fallback: some environments (corporate proxies / browser extensions
+    # that intercept and rebuild requests) strip the Authorization header
+    # while passing custom headers through. The client sends the same JWT
+    # in X-Session-Token as well; verification is identical.
+    alt_token = request.headers.get("X-Session-Token", "")
+    if alt_token:
+        return auth_service.verify(alt_token)
+
+    logger.info(
+        "auth_reject reason=missing_header path=%s header_present=%s "
+        "header_names=%s referer=%s ua=%s",
+        request.url.path, bool(header),
+        ",".join(request.headers.keys()),
+        request.headers.get("referer", "-"),
+        request.headers.get("user-agent", "-")[:60],
+    )
+    raise HTTPException(
+        status_code=401,
+        detail="Missing bearer token. Authenticate via /api/v1/auth/otp/verify.",
+    )
 
 
 def require_owner(caller_id: str, owner_id: str, what: str = "resource") -> None:

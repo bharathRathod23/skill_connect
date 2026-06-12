@@ -127,6 +127,29 @@ def test_protected_endpoint_rejects_garbage_token(client, seller):
     assert r.status_code == 401
 
 
+def test_x_session_token_works_when_authorization_stripped(client, seller):
+    """Corporate proxies/extensions strip Authorization; the same JWT in
+    X-Session-Token must authenticate identically."""
+    seller_id, headers = seller
+    token = headers["Authorization"].removeprefix("Bearer ")
+    r = client.post(
+        "/api/v1/listings",
+        json=base_listing(seller_id),
+        headers={"X-Session-Token": token},  # no Authorization at all
+    )
+    assert r.status_code == 201
+
+
+def test_x_session_token_invalid_rejected(client, seller):
+    seller_id, _ = seller
+    r = client.post(
+        "/api/v1/listings",
+        json=base_listing(seller_id),
+        headers={"X-Session-Token": "tampered.jwt.value"},
+    )
+    assert r.status_code == 401
+
+
 def test_cannot_act_as_another_user(client, seller, buyer):
     """A buyer must not be able to create listings for the seller."""
     seller_id, _ = seller
