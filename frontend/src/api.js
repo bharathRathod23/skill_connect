@@ -1,5 +1,15 @@
 const BASE = '/api/v1'
-const CLIENT_VERSION = 'web-0.4.1' // bump when auth/session behavior changes
+const CLIENT_VERSION = 'web-0.4.3' // bump when auth/session behavior changes
+
+// Diagnostic state for session-storage triage (module-scoped: survives
+// SPA navigation, resets on page reload).
+let sessionDiag = 'none'
+
+// In-memory session — the PRIMARY source of truth while the tab lives.
+// localStorage is best-effort persistence across reloads; some browsers
+// (privacy modes, corporate endpoint-security policies) silently block or
+// wipe it, which must not break the session mid-use.
+let memSession = { token: null, userId: null, role: null }
 
 // ── Session management ────────────────────────────────────────────────────────
 // The session JWT returned by /auth/otp/verify is stored in localStorage and
@@ -9,27 +19,49 @@ const TOKEN_KEY = 'sc_session_token'
 const USER_KEY = 'sc_user_id'
 const ROLE_KEY = 'sc_user_role'
 
+function safeGet(key) {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
 export const getSession = () => ({
-  token: localStorage.getItem(TOKEN_KEY),
-  userId: localStorage.getItem(USER_KEY),
-  role: localStorage.getItem(ROLE_KEY),
+  token: memSession.token ?? safeGet(TOKEN_KEY),
+  userId: memSession.userId ?? safeGet(USER_KEY),
+  role: memSession.role ?? safeGet(ROLE_KEY),
 })
 
 function setSession({ token, userId, role }) {
-  localStorage.setItem(TOKEN_KEY, token)
-  localStorage.setItem(USER_KEY, userId)
-  if (role) localStorage.setItem(ROLE_KEY, role)
+  memSession = { token, userId, role: role ?? memSession.role }
+  try {
+    localStorage.setItem(TOKEN_KEY, token)
+    localStorage.setItem(USER_KEY, userId)
+    if (role) localStorage.setItem(ROLE_KEY, role)
+    // read-back check: catches browsers/extensions that silently drop writes
+    sessionDiag = localStorage.getItem(TOKEN_KEY) === token ? 'stored-ok' : 'readback-mismatch'
+  } catch (e) {
+    sessionDiag = `store-threw:${e.name}`
+  }
 }
 
 export function clearSession() {
-  localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem(USER_KEY)
-  localStorage.removeItem(ROLE_KEY)
+  memSession = { token: null, userId: null, role: null }
+  try {
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(USER_KEY)
+    localStorage.removeItem(ROLE_KEY)
+  } catch { /* storage blocked — memory already cleared */ }
 }
 
 async function request(method, path, body) {
-  const headers = { 'Content-Type': 'application/json', 'X-Client-Version': CLIENT_VERSION }
-  const token = localStorage.getItem(TOKEN_KEY)
+  // memory first (immune to storage-blocking browsers), storage as fallback
+  const token = memSession.token ?? safeGet(TOKEN_KEY)
+  const readDiag = memSession.token
+    ? 'tok-mem'
+    : token ? 'tok-storage' : 'tok-absent'
+  const headers = {
+    'Content-Type': 'application/json',
+    'X-Client-Version': CLIENT_VERSION,
+    'X-Client-Diag': `${sessionDiag}|${readDiag}`,
+  }
   if (token) headers['Authorization'] = `Bearer ${token}`
 
   const res = await fetch(`${BASE}${path}`, {
@@ -64,7 +96,8 @@ export const getUser = (userId) =>
 
 export const patchRole = async (userId, role) => {
   const data = await request('PATCH', `/users/${userId}/role`, { role })
-  localStorage.setItem(ROLE_KEY, data.role)
+  memSession.role = data.role
+  try { localStorage.setItem(ROLE_KEY, data.role) } catch { /* storage blocked */ }
   return data
 }
 
