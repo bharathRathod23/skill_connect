@@ -62,8 +62,12 @@ def current_user(request: Request) -> str:
     scheme, _, token = header.partition(" ")
     if scheme.lower() != "bearer" or not token:
         logger.info(
-            "auth_reject reason=missing_header path=%s header_present=%s",
+            "auth_reject reason=missing_header path=%s header_present=%s "
+            "header_names=%s referer=%s ua=%s",
             request.url.path, bool(header),
+            ",".join(request.headers.keys()),
+            request.headers.get("referer", "-"),
+            request.headers.get("user-agent", "-")[:60],
         )
         raise HTTPException(
             status_code=401,
