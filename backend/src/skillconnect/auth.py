@@ -14,6 +14,7 @@ Session authentication and endpoint authorization.
 """
 from __future__ import annotations
 
+import logging
 import secrets as _secrets
 from datetime import datetime, timedelta, timezone
 
@@ -21,6 +22,8 @@ from fastapi import HTTPException, Request
 from jose import JWTError, jwt
 
 _ALGORITHM = "HS256"
+
+logger = logging.getLogger("skillconnect.auth")
 
 
 class AuthService:
@@ -40,10 +43,12 @@ class AuthService:
         """Return the user_id for a valid token; raise HTTP 401 otherwise."""
         try:
             payload = jwt.decode(token, self._secret, algorithms=[_ALGORITHM])
-        except JWTError:
+        except JWTError as exc:
+            logger.info("auth_reject reason=jwt_invalid detail=%s", type(exc).__name__)
             raise HTTPException(status_code=401, detail="Invalid or expired session token.")
         user_id = payload.get("sub")
         if not user_id:
+            logger.info("auth_reject reason=no_sub_claim")
             raise HTTPException(status_code=401, detail="Invalid or expired session token.")
         return user_id
 
@@ -56,6 +61,10 @@ def current_user(request: Request) -> str:
     header = request.headers.get("Authorization", "")
     scheme, _, token = header.partition(" ")
     if scheme.lower() != "bearer" or not token:
+        logger.info(
+            "auth_reject reason=missing_header path=%s header_present=%s",
+            request.url.path, bool(header),
+        )
         raise HTTPException(
             status_code=401,
             detail="Missing bearer token. Authenticate via /api/v1/auth/otp/verify.",
