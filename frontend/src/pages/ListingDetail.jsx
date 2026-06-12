@@ -273,6 +273,14 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
                 padding: '10px 14px', fontSize: 13, color: '#4c1d95', marginBottom: 16,
               }}>
                 📍 Session at the seller's location: <strong>{listing.address}</strong>
+                {' '}
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(listing.address)}`}
+                  target="_blank" rel="noopener noreferrer"
+                  style={{ color: '#6d28d9', fontWeight: 700, whiteSpace: 'nowrap' }}
+                >
+                  🧭 Navigate
+                </a>
               </div>
             )}
             <div className="form-group">

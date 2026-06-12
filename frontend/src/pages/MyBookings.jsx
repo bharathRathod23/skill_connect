@@ -326,7 +326,23 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
               <DetailRow label="Date">{detail.slot_date}</DetailRow>
               <DetailRow label="Time">{detail.slot_time?.slice(0, 5)} · {detail.duration_minutes} min</DetailRow>
               <DetailRow label="Location">{detail.session_location?.replace(/_/g, ' ')}</DetailRow>
-              {detail.address && <DetailRow label="Address">📍 {detail.address}</DetailRow>}
+              {detail.address && (
+                <DetailRow label="Address">
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(detail.address)}`}
+                    target="_blank" rel="noopener noreferrer"
+                    title="Open directions in Google Maps"
+                    style={{ color: '#6d28d9', textDecoration: 'none' }}
+                  >
+                    📍 {detail.address}
+                    <span style={{
+                      display: 'inline-block', marginLeft: 8, fontSize: 11, fontWeight: 700,
+                      background: '#ede9fe', color: '#6d28d9', borderRadius: 999, padding: '2px 8px',
+                      verticalAlign: 'middle',
+                    }}>🧭 Navigate</span>
+                  </a>
+                </DetailRow>
+              )}
               <DetailRow label="Price">₹{((detail.price_paise ?? 0) / 100).toLocaleString('en-IN')}</DetailRow>
               {detail.notes && <DetailRow label="Notes">“{detail.notes}”</DetailRow>}
               {detail.cancellation_reason && <DetailRow label="Cancellation reason">{detail.cancellation_reason}</DetailRow>}
