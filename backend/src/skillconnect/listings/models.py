@@ -52,6 +52,7 @@ class Listing:
     price_paise: int          # stored in paise; display as INR = price_paise / 100
     location_type: LocationType
     city: str
+    address: str = ''   # required when location_type == seller_location
     languages: list[str] = field(default_factory=list)
     status: ListingStatus = ListingStatus.active
     avg_rating: Optional[float] = None

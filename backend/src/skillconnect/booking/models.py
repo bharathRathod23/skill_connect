@@ -35,6 +35,7 @@ class Booking:
     instant: bool = False     # True = instant booking (no seller approval needed)
     notes: str = ""
     cancellation_reason: str = ""
+    address: str = ""  # where the session happens (resolved at booking time)
 
 
 @dataclass

@@ -15,7 +15,7 @@ GET    /api/v1/listings/categories             — list all skill categories
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 
 from skillconnect.auth import current_user, require_owner
 from skillconnect.listings.listing_repo import ListingRepo
@@ -33,7 +33,18 @@ class CreateListingBody(BaseModel):
     price_paise: int
     location_type: LocationType
     city: str
+    address: str = ""
     languages: list[str] = []
+
+    @model_validator(mode="after")
+    def address_required_at_seller_location(self):
+        if self.location_type == LocationType.seller_location and not self.address.strip():
+            raise ValueError(
+                "address is required when the session happens at your location — "
+                "buyers need to know where to go"
+            )
+        self.address = self.address.strip()
+        return self
 
     @field_validator("title")
     @classmethod
@@ -65,6 +76,7 @@ class UpdateListingBody(BaseModel):
     price_paise: Optional[int] = None
     location_type: Optional[LocationType] = None
     city: Optional[str] = None
+    address: Optional[str] = None
     languages: Optional[list[str]] = None
 
 
@@ -91,6 +103,7 @@ def _listing_response(listing) -> dict:
         "price_inr": listing.price_inr,
         "location_type": listing.location_type,
         "city": listing.city,
+        "address": listing.address,
         "languages": listing.languages,
         "status": listing.status,
         "avg_rating": listing.avg_rating,
@@ -151,6 +164,7 @@ def build_listings_router(listing_repo: ListingRepo) -> APIRouter:
             price_paise=body.price_paise,
             location_type=body.location_type,
             city=body.city,
+            address=body.address,
             languages=body.languages,
         )
         return _listing_response(listing)

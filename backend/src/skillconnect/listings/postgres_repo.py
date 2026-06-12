@@ -19,12 +19,12 @@ from skillconnect.listings.models import (
 
 _COLUMNS = (
     "id, seller_id, title, description, category, duration_minutes, "
-    "price_paise, location_type, city, languages, status, avg_rating, review_count"
+    "price_paise, location_type, city, address, languages, status, avg_rating, review_count"
 )
 
 _UPDATABLE = {
     "title", "description", "category", "duration_minutes",
-    "price_paise", "location_type", "city", "languages", "status",
+    "price_paise", "location_type", "city", "languages", "status", "address",
 }
 _ENUM_CASTS = {"category": "skill_category", "location_type": "location_type", "status": "listing_status"}
 
@@ -40,6 +40,7 @@ def _row_to_listing(row) -> Listing:
         price_paise=row.price_paise,
         location_type=LocationType(row.location_type),
         city=row.city,
+        address=row.address,
         languages=list(row.languages or []),
         status=ListingStatus(row.status),
         avg_rating=float(row.avg_rating) if row.avg_rating is not None else None,
@@ -82,15 +83,16 @@ class PostgresListingRepo(ListingRepo):
         location_type: LocationType,
         city: str,
         languages: list[str],
+        address: str = "",
     ) -> Listing:
         with self._engine.begin() as conn:
             row = conn.execute(
                 text(
                     "INSERT INTO listings (seller_id, title, description, category, "
-                    "duration_minutes, price_paise, location_type, city, languages) "
+                    "duration_minutes, price_paise, location_type, city, address, languages) "
                     "VALUES (CAST(:seller_id AS uuid), :title, :description, "
                     "CAST(:category AS skill_category), :duration_minutes, :price_paise, "
-                    "CAST(:location_type AS location_type), :city, :languages) "
+                    "CAST(:location_type AS location_type), :city, :address, :languages) "
                     f"RETURNING {_COLUMNS}"
                 ),
                 {
@@ -102,6 +104,7 @@ class PostgresListingRepo(ListingRepo):
                     "price_paise": price_paise,
                     "location_type": location_type.value,
                     "city": city,
+                    "address": address,
                     "languages": languages,
                 },
             ).one()

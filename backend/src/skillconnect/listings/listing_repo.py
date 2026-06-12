@@ -29,6 +29,7 @@ class ListingRepo(ABC):
         location_type: LocationType,
         city: str,
         languages: list[str],
+        address: str = "",
     ) -> Listing: ...
 
     @abstractmethod
@@ -81,6 +82,7 @@ class InMemoryListingRepo(ListingRepo):
         location_type: LocationType,
         city: str,
         languages: list[str],
+        address: str = "",
     ) -> Listing:
         listing = Listing(
             id=str(uuid.uuid4()),
@@ -92,6 +94,7 @@ class InMemoryListingRepo(ListingRepo):
             price_paise=price_paise,
             location_type=location_type,
             city=city,
+            address=address,
             languages=languages,
         )
         self._listings[listing.id] = listing
@@ -119,7 +122,7 @@ class InMemoryListingRepo(ListingRepo):
             return None
         allowed = {
             "title", "description", "category", "duration_minutes",
-            "price_paise", "location_type", "city", "languages", "status",
+            "price_paise", "location_type", "city", "languages", "status", "address",
         }
         for k, v in fields.items():
             if k in allowed:

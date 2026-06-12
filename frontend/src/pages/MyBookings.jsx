@@ -326,6 +326,7 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
               <DetailRow label="Date">{detail.slot_date}</DetailRow>
               <DetailRow label="Time">{detail.slot_time?.slice(0, 5)} · {detail.duration_minutes} min</DetailRow>
               <DetailRow label="Location">{detail.session_location?.replace(/_/g, ' ')}</DetailRow>
+              {detail.address && <DetailRow label="Address">📍 {detail.address}</DetailRow>}
               <DetailRow label="Price">₹{((detail.price_paise ?? 0) / 100).toLocaleString('en-IN')}</DetailRow>
               {detail.notes && <DetailRow label="Notes">“{detail.notes}”</DetailRow>}
               {detail.cancellation_reason && <DetailRow label="Cancellation reason">{detail.cancellation_reason}</DetailRow>}

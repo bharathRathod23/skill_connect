@@ -18,15 +18,16 @@ export default function CreateListing({ userId, onCreated, onBack, onNavigate, o
   const [submitting, setSubmitting] = useState(false)
   const [created, setCreated]       = useState(null)
   const [error, setError]           = useState('')
-  const [form, setForm] = useState({ title:'', description:'', category:'', duration_minutes:'', price_inr:'', location_type:'', city:'', languages:'' })
+  const [form, setForm] = useState({ title:'', description:'', category:'', duration_minutes:'', price_inr:'', location_type:'', city:'', address:'', languages:'' })
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.value }))
 
   async function handleSubmit(e) {
     e.preventDefault(); setError('')
     if (!form.title || !form.category || !form.price_inr || !form.location_type || !form.city) { setError('Please fill in all required fields.'); return }
+    if (form.location_type === 'seller_location' && !form.address.trim()) { setError('Please add your address — buyers need to know where to come for the session.'); return }
     setSubmitting(true)
     try {
-      const result = await createListing({ seller_id: userId, title: form.title, description: form.description, category: form.category, duration_minutes: Number(form.duration_minutes) || 60, price_paise: Math.round(Number(form.price_inr) * 100), location_type: form.location_type, city: form.city, languages: form.languages ? form.languages.split(',').map(s=>s.trim()).filter(Boolean) : [] })
+      const result = await createListing({ seller_id: userId, title: form.title, description: form.description, category: form.category, duration_minutes: Number(form.duration_minutes) || 60, price_paise: Math.round(Number(form.price_inr) * 100), location_type: form.location_type, city: form.city, address: form.address.trim(), languages: form.languages ? form.languages.split(',').map(s=>s.trim()).filter(Boolean) : [] })
       setCreated(result)
     } catch(err) { setError(err.detail ?? 'Failed to create listing.') }
     finally { setSubmitting(false) }
@@ -87,6 +88,9 @@ export default function CreateListing({ userId, onCreated, onBack, onNavigate, o
               <div className="form-group"><label>City *</label><input placeholder="e.g. Mumbai" value={form.city} onChange={set('city')} required /></div>
               <div className="form-group"><label>Languages Spoken</label><input placeholder="Hindi, English" value={form.languages} onChange={set('languages')} /><div className="form-hint">Comma-separated</div></div>
             </div>
+            {form.location_type === 'seller_location' && (
+              <div className="form-group"><label>Your Address *</label><textarea rows={2} placeholder="Full address where buyers will come for the session" value={form.address} onChange={set('address')} style={{resize:'vertical'}} required /><div className="form-hint">Shared with buyers so they know where the session happens</div></div>
+            )}
           </div>
 
           <div style={{position:'sticky',top:20,display:'flex',flexDirection:'column',gap:16}}>

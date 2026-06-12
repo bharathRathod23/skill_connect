@@ -80,6 +80,7 @@ def make_booking(client, listing_id, buyer, seller, instant=True) -> str:
         "session_location": "buyer_home",
         "instant": instant,
         "notes": "Please bring a mat.",
+        "address": "Flat 4B, 12 MG Road, Pune",
     }, headers=buyer_h)
     assert r.status_code == 201
     return r.json()["booking_id"]
@@ -257,6 +258,71 @@ def test_cancel_booking(client, seller, buyer):
     assert r.json()["status"] == "cancelled"
 
 
+def test_seller_location_listing_requires_address(client, seller):
+    seller_id, headers = seller
+    body = {**base_listing(seller_id), "location_type": "seller_location"}
+    r = client.post("/api/v1/listings", json=body, headers=headers)
+    assert r.status_code == 422  # no address given
+
+    body["address"] = "Studio 7, 100ft Road, Indiranagar, Bengaluru"
+    r = client.post("/api/v1/listings", json=body, headers=headers)
+    assert r.status_code == 201
+    assert r.json()["address"] == "Studio 7, 100ft Road, Indiranagar, Bengaluru"
+
+
+def test_buyer_home_booking_requires_address(client, seller, buyer):
+    lid = make_listing(client, seller)
+    buyer_id, buyer_h = buyer
+    seller_id, _ = seller
+    body = {
+        "listing_id": lid, "buyer_id": buyer_id, "seller_id": seller_id,
+        "slot_date": "2026-09-22", "slot_time": "10:00",
+        "duration_minutes": 60, "price_paise": 80000,
+        "session_location": "buyer_home", "instant": True, "notes": "",
+    }
+    r = client.post("/api/v1/bookings", json=body, headers=buyer_h)
+    assert r.status_code == 422
+    assert "address" in r.json()["detail"].lower()
+
+    r = client.post("/api/v1/bookings", json={**body, "address": "Flat 9, Koramangala"}, headers=buyer_h)
+    assert r.status_code == 201
+    assert r.json()["address"] == "Flat 9, Koramangala"
+
+
+def test_seller_location_booking_uses_listing_address(client, seller, buyer):
+    """Both parties see the seller's address on the booking."""
+    seller_id, seller_h = seller
+    buyer_id, buyer_h = buyer
+    lid = client.post("/api/v1/listings", json={
+        **base_listing(seller_id),
+        "location_type": "seller_location",
+        "address": "Studio 7, Indiranagar, Bengaluru",
+    }, headers=seller_h).json()["listing_id"]
+
+    r = client.post("/api/v1/bookings", json={
+        "listing_id": lid, "buyer_id": buyer_id, "seller_id": seller_id,
+        "slot_date": "2026-09-23", "slot_time": "10:00",
+        "duration_minutes": 60, "price_paise": 80000,
+        "session_location": "seller_location", "instant": True, "notes": "",
+    }, headers=buyer_h)
+    assert r.status_code == 201
+    assert r.json()["address"] == "Studio 7, Indiranagar, Bengaluru"
+
+
+def test_online_booking_needs_no_address(client, seller, buyer):
+    lid = make_listing(client, seller)
+    buyer_id, buyer_h = buyer
+    seller_id, _ = seller
+    r = client.post("/api/v1/bookings", json={
+        "listing_id": lid, "buyer_id": buyer_id, "seller_id": seller_id,
+        "slot_date": "2026-09-24", "slot_time": "10:00",
+        "duration_minutes": 60, "price_paise": 80000,
+        "session_location": "online", "instant": True, "notes": "",
+    }, headers=buyer_h)
+    assert r.status_code == 201
+    assert r.json()["address"] == ""
+
+
 def test_booking_time_with_seconds_normalized(client, seller, buyer):
     """Browsers' <input type=time> may emit HH:MM:SS; the API must accept it
     and store HH:MM (the schema's 5-char contract)."""
@@ -267,7 +333,7 @@ def test_booking_time_with_seconds_normalized(client, seller, buyer):
         "listing_id": lid, "buyer_id": buyer_id, "seller_id": seller_id,
         "slot_date": "2026-09-21", "slot_time": "15:42:00",
         "duration_minutes": 60, "price_paise": 80000,
-        "session_location": "buyer_home", "instant": True, "notes": "",
+        "session_location": "buyer_home", "instant": True, "notes": "", "address": "12 MG Road, Pune",
     }, headers=buyer_h)
     assert r.status_code == 201
     assert r.json()["slot_time"] == "15:42"
@@ -281,7 +347,7 @@ def test_booking_garbage_time_rejected(client, seller, buyer):
         "listing_id": lid, "buyer_id": buyer_id, "seller_id": seller_id,
         "slot_date": "2026-09-21", "slot_time": "25:99",
         "duration_minutes": 60, "price_paise": 80000,
-        "session_location": "buyer_home", "instant": True, "notes": "",
+        "session_location": "buyer_home", "instant": True, "notes": "", "address": "12 MG Road, Pune",
     }, headers=buyer_h)
     assert r.status_code == 422
 

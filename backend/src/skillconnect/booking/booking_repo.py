@@ -31,6 +31,7 @@ class BookingRepo(ABC):
         session_location: SessionLocation,
         instant: bool,
         notes: str,
+        address: str = "",
     ) -> Booking: ...
 
     @abstractmethod
@@ -64,6 +65,7 @@ class InMemoryBookingRepo(BookingRepo):
         session_location: SessionLocation,
         instant: bool,
         notes: str,
+        address: str = "",
     ) -> Booking:
         status = BookingStatus.confirmed if instant else BookingStatus.pending_approval
         booking = Booking(
@@ -79,6 +81,7 @@ class InMemoryBookingRepo(BookingRepo):
             status=status,
             instant=instant,
             notes=notes,
+            address=address,
         )
         self._bookings[booking.id] = booking
         return booking

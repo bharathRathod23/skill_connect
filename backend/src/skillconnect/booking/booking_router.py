@@ -78,6 +78,7 @@ class CreateBookingBody(BaseModel):
     session_location: SessionLocation
     instant: bool = False
     notes: str = ""
+    address: str = ""
 
     @field_validator("duration_minutes")
     @classmethod
@@ -136,6 +137,7 @@ def _booking_response(booking, listing=None, buyer=None, seller=None) -> dict:
         "instant": booking.instant,
         "notes": booking.notes,
         "cancellation_reason": booking.cancellation_reason,
+        "address": booking.address,
     }
 
 
@@ -193,6 +195,29 @@ def build_booking_router(
     @router.post("/api/v1/bookings", status_code=201)
     def create_booking(body: CreateBookingBody, caller: str = Depends(current_user)):
         require_owner(caller, body.buyer_id, "buyer account")
+
+        # Resolve where the session happens so both parties know the address:
+        # buyer_home -> buyer must provide it; seller_location -> comes from
+        # the listing (which is validated to carry one); online -> none.
+        address = body.address.strip()
+        if body.session_location == SessionLocation.buyer_home and not address:
+            raise HTTPException(
+                status_code=422,
+                detail="Please provide your address — the seller needs to know "
+                       "where the session will happen.",
+            )
+        if body.session_location == SessionLocation.seller_location:
+            listing = listing_repo.get_by_id(body.listing_id)
+            address = (listing.address if listing else "") or address
+            if not address:
+                raise HTTPException(
+                    status_code=422,
+                    detail="This listing has no address set for sessions at the "
+                           "seller's location. The seller must add one first.",
+                )
+        if body.session_location == SessionLocation.online:
+            address = ""
+
         booking = booking_repo.create(
             listing_id=body.listing_id,
             buyer_id=body.buyer_id,
@@ -204,6 +229,7 @@ def build_booking_router(
             session_location=body.session_location,
             instant=body.instant,
             notes=body.notes,
+            address=address,
         )
         return _enriched(booking)
 

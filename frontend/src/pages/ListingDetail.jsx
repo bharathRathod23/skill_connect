@@ -24,7 +24,7 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
   const [bookingDone, setBookingDone] = useState(null)
   const [formErr, setFormErr]         = useState('')
   const [form, setForm]               = useState({
-    slot_date: '', slot_time: '', session_location: 'buyer_home', notes: '',
+    slot_date: '', slot_time: '', session_location: 'buyer_home', notes: '', address: '',
   })
 
   useEffect(() => {
@@ -48,6 +48,10 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
       setFormErr('Please enter date and time.')
       return
     }
+    if (form.session_location === 'buyer_home' && !form.address.trim()) {
+      setFormErr('Please enter your address — the seller needs to know where to come.')
+      return
+    }
     setFormErr('')
     setSubmitting(true)
     try {
@@ -62,6 +66,7 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
         session_location: form.session_location,
         instant:          false,
         notes:            form.notes,
+        address:          form.address.trim(),
       })
       setBookingDone(result.booking_id ?? result.id ?? 'created')
       setModalOpen(false)
@@ -255,6 +260,21 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
                 <option value="online">Online</option>
               </select>
             </div>
+            {form.session_location === 'buyer_home' && (
+              <div className="form-group">
+                <label>Your Address *</label>
+                <textarea rows={2} placeholder="Full address where the seller should come"
+                  value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} />
+              </div>
+            )}
+            {form.session_location === 'seller_location' && listing.address && (
+              <div style={{
+                background: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: 10,
+                padding: '10px 14px', fontSize: 13, color: '#4c1d95', marginBottom: 16,
+              }}>
+                📍 Session at the seller's location: <strong>{listing.address}</strong>
+              </div>
+            )}
             <div className="form-group">
               <label>Notes (optional)</label>
               <textarea rows={3} placeholder="Any special requests…" value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
