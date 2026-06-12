@@ -33,6 +33,19 @@ skill_connect/
 
 ## Running locally
 
+### Quick start (everything in one command)
+
+```bash
+./start.sh
+```
+
+Starts the Postgres containers, applies migrations, launches the backend
+(http://localhost:8000) and frontend (http://localhost:5173), and tails until
+Ctrl+C. Logs land in `.logs/`. Configuration is read from `backend/.env`
+when present, with sandbox defaults otherwise (fake SMS, OTP `654321`).
+
+### Manual setup
+
 ### Database (PostgreSQL via Docker)
 
 ```bash
