@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AppShell from '../components/AppShell'
 import LocationPicker from '../components/LocationPicker'
+import { DURATION_UNITS, formatDuration, toMinutes } from '../utils/duration'
 import { createListing } from '../api'
 
 const CATEGORIES = [
@@ -19,7 +20,7 @@ export default function CreateListing({ userId, onCreated, onBack, onNavigate, o
   const [submitting, setSubmitting] = useState(false)
   const [created, setCreated]       = useState(null)
   const [error, setError]           = useState('')
-  const [form, setForm] = useState({ title:'', description:'', category:'', duration_minutes:'', price_inr:'', location_type:'', city:'', address:'', latitude:null, longitude:null, languages:'' })
+  const [form, setForm] = useState({ title:'', description:'', category:'', duration_value:'', duration_unit:'minutes', price_inr:'', location_type:'', city:'', address:'', latitude:null, longitude:null, languages:'' })
   const [pickerOpen, setPickerOpen] = useState(false)
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.value }))
 
@@ -29,7 +30,7 @@ export default function CreateListing({ userId, onCreated, onBack, onNavigate, o
     if (form.location_type === 'seller_location' && !form.address.trim()) { setError('Please add your address — buyers need to know where to come for the session.'); return }
     setSubmitting(true)
     try {
-      const result = await createListing({ seller_id: userId, title: form.title, description: form.description, category: form.category, duration_minutes: Number(form.duration_minutes) || 60, price_paise: Math.round(Number(form.price_inr) * 100), location_type: form.location_type, city: form.city, address: form.address.trim(), latitude: form.latitude, longitude: form.longitude, languages: form.languages ? form.languages.split(',').map(s=>s.trim()).filter(Boolean) : [] })
+      const result = await createListing({ seller_id: userId, title: form.title, description: form.description, category: form.category, duration_minutes: form.duration_value ? toMinutes(form.duration_value, form.duration_unit) : 60, price_paise: Math.round(Number(form.price_inr) * 100), location_type: form.location_type, city: form.city, address: form.address.trim(), latitude: form.latitude, longitude: form.longitude, languages: form.languages ? form.languages.split(',').map(s=>s.trim()).filter(Boolean) : [] })
       setCreated(result)
     } catch(err) { setError(err.detail ?? 'Failed to create listing.') }
     finally { setSubmitting(false) }
@@ -80,7 +81,14 @@ export default function CreateListing({ userId, onCreated, onBack, onNavigate, o
             <div style={{fontSize:12,fontWeight:700,color:'#6d28d9',textTransform:'uppercase',letterSpacing:'0.08em',margin:'24px 0 20px'}}>Session Details</div>
             <div className="form-row">
               <div className="form-group"><label>Category *</label><select value={form.category} onChange={set('category')} required><option value="">Select a category</option>{CATEGORIES.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
-              <div className="form-group"><label>Duration (minutes)</label><input type="number" min={15} max={480} step={15} placeholder="60" value={form.duration_minutes} onChange={set('duration_minutes')} /></div>
+              <div className="form-group"><label>Duration</label>
+                <div style={{display:'flex',gap:8}}>
+                  <input type="number" min={1} placeholder="60" value={form.duration_value} onChange={set('duration_value')} style={{flex:1}} />
+                  <select value={form.duration_unit} onChange={set('duration_unit')} style={{width:110}}>
+                    {DURATION_UNITS.map(u => <option key={u.value} value={u.value}>{u.label}</option>)}
+                  </select>
+                </div>
+              </div>
             </div>
             <div className="form-row">
               <div className="form-group"><label>Price (INR) *</label><input type="number" min={1} placeholder="500" value={form.price_inr} onChange={set('price_inr')} required /></div>
@@ -126,7 +134,7 @@ export default function CreateListing({ userId, onCreated, onBack, onNavigate, o
                 <div style={{fontSize:13,color:'#6b7280',marginBottom:10,lineHeight:1.5}}>{form.description?form.description.slice(0,80)+(form.description.length>80?'…':''):'Description will appear here'}</div>
                 <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
                   <span style={{fontSize:22,fontWeight:800,color:'#6d28d9'}}>{form.price_inr?`₹${Number(form.price_inr).toLocaleString('en-IN')}`:'₹—'}</span>
-                  <span style={{fontSize:12,color:'#9ca3af'}}>{form.duration_minutes||'—'} min</span>
+                  <span style={{fontSize:12,color:'#9ca3af'}}>{form.duration_value ? formatDuration(toMinutes(form.duration_value, form.duration_unit)) : '—'}</span>
                 </div>
               </div>
             </div>

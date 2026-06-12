@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { message as antMessage } from 'antd'
 import AppShell from '../components/AppShell'
 import { getUserBookings, respondToBooking, initiatePayment, confirmPayment } from '../api'
+import { formatDuration } from '../utils/duration'
 
 const CAT_EMOJI = {
   cooking: '🍳', fitness: '💪', beauty_salon: '💅', music_dance: '🎵',
@@ -324,7 +325,7 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
 
               <DetailRow label={counterpartLabel}>📱 {counterpartPhone ?? 'Unknown'}</DetailRow>
               <DetailRow label="Date">{detail.slot_date}</DetailRow>
-              <DetailRow label="Time">{detail.slot_time?.slice(0, 5)} · {detail.duration_minutes} min</DetailRow>
+              <DetailRow label="Time">{detail.slot_time?.slice(0, 5)} · {formatDuration(detail.duration_minutes)}</DetailRow>
               <DetailRow label="Location">{detail.session_location?.replace(/_/g, ' ')}</DetailRow>
               {detail.address && (
                 <DetailRow label="Address">

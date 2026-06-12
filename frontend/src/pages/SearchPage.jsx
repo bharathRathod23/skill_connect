@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import AppShell from '../components/AppShell'
+import { formatDuration } from '../utils/duration'
 import { searchListings } from '../api'
 
 const CAT_EMOJI  = { cooking:'🍳', fitness:'💪', beauty_salon:'💅', music_dance:'🎵', academic_tutoring:'📚', photography:'📷', craft_hobby:'🎨', other:'✨' }
@@ -125,7 +126,7 @@ export default function SearchPage({ userId, onViewListing, onNavigate, onLogout
                         <div style={{fontSize:13,color:'#6b7280',lineHeight:1.5,flex:1,overflow:'hidden',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',marginBottom:12}}>{listing.description}</div>
                       )}
                       <div style={{display:'flex',gap:16,fontSize:12,color:'#9ca3af',marginBottom:14}}>
-                        <span>⏱ {listing.duration_minutes} min</span>
+                        <span>⏱ {formatDuration(listing.duration_minutes)}</span>
                         {listing.review_count>0 && <span>💬 {listing.review_count} review{listing.review_count!==1?'s':''}</span>}
                       </div>
                       <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',paddingTop:12,borderTop:'1px solid #f3f4f6'}}>

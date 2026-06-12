@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import AppShell from '../components/AppShell'
+import { formatDuration } from '../utils/duration'
 import { getSellerListings } from '../api'
 
 const CAT_EMOJI  = { cooking:'🍳', fitness:'💪', beauty_salon:'💅', music_dance:'🎵', academic_tutoring:'📚', photography:'📷', craft_hobby:'🎨', other:'✨' }
@@ -111,7 +112,7 @@ export default function MyListings({ userId, onCreateNew, onViewListing, onNavig
                       </div>
                     )}
                     <div style={{ display: 'flex', gap: 20, marginTop: 10, fontSize: 12, color: '#9ca3af' }}>
-                      <span>⏱ {listing.duration_minutes} min</span>
+                      <span>⏱ {formatDuration(listing.duration_minutes)}</span>
                       {listing.city && <span>🏙 {listing.city}</span>}
                       {listing.avg_rating > 0 && <span>⭐ {listing.avg_rating?.toFixed(1)} ({listing.review_count} reviews)</span>}
                     </div>

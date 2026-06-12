@@ -3,6 +3,7 @@ import { message as antMessage } from 'antd'
 import AppShell from '../components/AppShell'
 import LocationPicker from '../components/LocationPicker'
 import { getListingReviews, createBooking } from '../api'
+import { formatDuration } from '../utils/duration'
 
 const CAT_EMOJI  = { cooking:'🍳', fitness:'💪', beauty_salon:'💅', music_dance:'🎵', academic_tutoring:'📚', photography:'📷', craft_hobby:'🎨', other:'✨' }
 const CAT_LABEL  = { cooking:'Cooking', fitness:'Fitness', beauty_salon:'Beauty & Salon', music_dance:'Music & Dance', academic_tutoring:'Academic Tutoring', photography:'Photography', craft_hobby:'Craft & Hobby', other:'Other' }
@@ -106,7 +107,7 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
             </div>
             <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 14, color: '#5b21b6', fontWeight: 500 }}>
               {listing.city && <span>🏙 {listing.city}</span>}
-              <span>⏱ {listing.duration_minutes} min</span>
+              <span>⏱ {formatDuration(listing.duration_minutes)}</span>
               {listing.avg_rating > 0 && <span>⭐ {listing.avg_rating?.toFixed(1)} ({listing.review_count} reviews)</span>}
             </div>
           </div>
@@ -128,7 +129,7 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
             {/* Details */}
             <div style={{ marginBottom: 24 }}>
               {[
-                ['⏱', 'Duration', `${listing.duration_minutes} minutes`],
+                ['⏱', 'Duration', formatDuration(listing.duration_minutes)],
                 ['📍', 'Location type', listing.location_type?.replace(/_/g, ' ')],
                 ['🏙', 'City', listing.city],
                 ['🗣', 'Languages', Array.isArray(listing.languages) ? listing.languages.join(', ') : listing.languages],
@@ -185,7 +186,7 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
               <div style={{ fontSize: 13, fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 16 }}>Session Details</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 24 }}>
                 {[
-                  ['⏱', 'Duration', `${listing.duration_minutes} min`],
+                  ['⏱', 'Duration', formatDuration(listing.duration_minutes)],
                   ['🏙', 'City', listing.city],
                   ['📍', 'Location', listing.location_type?.replace(/_/g, ' ')],
                   ['🗣', 'Languages', Array.isArray(listing.languages) ? listing.languages.join(', ') : listing.languages],
