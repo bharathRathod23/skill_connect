@@ -27,9 +27,12 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text as _sql_text
 
 from skillconnect.auth import AuthService
 from skillconnect.db import create_db_engine, get_settings
+from skillconnect.observability import RequestLoggingMiddleware, configure_logging
 from skillconnect.listings.listing_repo import InMemoryListingRepo, ListingRepo
 from skillconnect.listings.listings_router import build_listings_router
 from skillconnect.onboarding.auth_router import build_otp_router
@@ -110,7 +113,9 @@ def create_app(
     admin_api_key: str | None = None,
 ) -> FastAPI:
     """Create and return a configured FastAPI application instance."""
+    configure_logging()
     app = FastAPI(title="SkillConnect API", version="0.4.0")
+    app.add_middleware(RequestLoggingMiddleware)
 
     if sms_gateway is None:
         sms_gateway = (
@@ -174,6 +179,21 @@ def create_app(
     _reviews = _pick(review_repo, PostgresReviewRepo, InMemoryReviewRepo)
     _trust = _pick(trust_repo, PostgresTrustRepo, InMemoryTrustRepo)
     _revenue = _pick(revenue_repo, PostgresRevenueRepo, InMemoryRevenueRepo)
+
+    @app.get("/health", tags=["ops"])
+    def health():
+        """Liveness + dependency check (used by Docker/orchestrator probes)."""
+        if _engine is not None:
+            try:
+                with _engine.connect() as conn:
+                    conn.execute(_sql_text("SELECT 1"))
+            except Exception:  # noqa: BLE001 — any DB failure means degraded
+                return JSONResponse(
+                    status_code=503,
+                    content={"status": "degraded", "database": "unreachable"},
+                )
+            return {"status": "ok", "database": "ok"}
+        return {"status": "ok", "database": "not_configured"}
 
     app.include_router(build_otp_router(_sms, _otp, _users))
     app.include_router(build_users_router(_users))

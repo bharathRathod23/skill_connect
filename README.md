@@ -96,7 +96,20 @@ PYTHONPATH=src python3 -m pytest tests/ -v
 | DB | PostgreSQL + Flyway migrations |
 | Payments | Razorpay (Orders API + HMAC-verified webhook); stub gateway in sandbox |
 | Frontend | React 18, Vite, Ant Design |
-| Tests | pytest, 137 passing tests |
+| Tests | pytest, 139 passing tests; GitHub Actions CI |
+| Ops | `/health` probe, structured request logs (`X-Request-ID`), Dockerfiles for api + web |
+
+## Running the containerized stack
+
+```bash
+cd backend
+docker compose --profile app up -d --build   # api :8000, web (nginx) :8080, postgres
+```
+
+The `web` container serves the built SPA and proxies `/api/*` to the `api`
+container. Configuration is environment-driven — copy
+[backend/.env.example](backend/.env.example) to `backend/.env` and fill in
+real values (`SKILLCONNECT_JWT_SECRET` is required in production).
 
 ## Auth configuration
 

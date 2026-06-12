@@ -96,6 +96,19 @@ def make_payment(client, buyer, seller, booking_id="bk-001", amount=80000, metho
     return r.json()
 
 
+# ── Ops ────────────────────────────────────────────────────────────────────────
+
+def test_health_endpoint(client):
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok", "database": "not_configured"}
+
+
+def test_responses_carry_request_id(client):
+    r = client.get("/health")
+    assert r.headers.get("X-Request-ID")
+
+
 # ── Auth enforcement ───────────────────────────────────────────────────────────
 
 def test_protected_endpoint_rejects_missing_token(client, seller):

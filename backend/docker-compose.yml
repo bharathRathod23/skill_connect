@@ -50,6 +50,34 @@ services:
       timeout: 5s
       retries: 5
 
+  # ── Containerized app (opt-in): docker compose --profile app up ─────────────
+  api:
+    build: .
+    profiles: ["app"]
+    environment:
+      SKILLCONNECT_DATABASE_URL: postgresql://skillconnect:skillconnect@postgres:5432/skillconnect
+      SKILLCONNECT_SMS_BACKEND: ${SKILLCONNECT_SMS_BACKEND:-fake}
+      SKILLCONNECT_JWT_SECRET: ${SKILLCONNECT_JWT_SECRET:-dev-only-not-for-production}
+      SKILLCONNECT_ADMIN_API_KEY: ${SKILLCONNECT_ADMIN_API_KEY:-}
+      SKILLCONNECT_CORS_ORIGINS: ${SKILLCONNECT_CORS_ORIGINS:-http://localhost:8080}
+      SKILLCONNECT_PAYMENT_BACKEND: ${SKILLCONNECT_PAYMENT_BACKEND:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build: ../frontend
+    profiles: ["app"]
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
 volumes:
   postgres_data:
   postgres_test_data:
