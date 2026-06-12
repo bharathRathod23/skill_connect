@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { message as antMessage } from 'antd'
 import AppShell from '../components/AppShell'
+import LocationPicker from '../components/LocationPicker'
 import { getListingReviews, createBooking } from '../api'
 
 const CAT_EMOJI  = { cooking:'🍳', fitness:'💪', beauty_salon:'💅', music_dance:'🎵', academic_tutoring:'📚', photography:'📷', craft_hobby:'🎨', other:'✨' }
@@ -23,6 +24,7 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
   const [submitting, setSubmitting]   = useState(false)
   const [bookingDone, setBookingDone] = useState(null)
   const [formErr, setFormErr]         = useState('')
+  const [pickerOpen, setPickerOpen]   = useState(false)
   const [form, setForm]               = useState({
     slot_date: '', slot_time: '', session_location: 'buyer_home', notes: '', address: '', latitude: null, longitude: null,
   })
@@ -267,16 +269,26 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
                 <label>Your Address *</label>
                 <textarea rows={2} placeholder="Full address where the seller should come"
                   value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} />
-                <button type="button" className="btn-ghost" style={{ fontSize: 12, marginTop: 8 }}
-                  onClick={() => {
-                    if (!navigator.geolocation) { setFormErr('Location is not supported by this browser.'); return }
-                    navigator.geolocation.getCurrentPosition(
-                      pos => setForm(f => ({ ...f, latitude: pos.coords.latitude, longitude: pos.coords.longitude })),
-                      () => setFormErr('Could not read your location — please allow location access.'),
-                    )
-                  }}>
-                  {form.latitude ? '✅ Exact location pinned' : '📍 Pin my exact location (recommended)'}
-                </button>
+                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button type="button" className="btn-ghost" style={{ fontSize: 12 }}
+                    onClick={() => {
+                      if (!navigator.geolocation) { setFormErr('Location is not supported by this browser.'); return }
+                      navigator.geolocation.getCurrentPosition(
+                        pos => setForm(f => ({ ...f, latitude: pos.coords.latitude, longitude: pos.coords.longitude })),
+                        () => setFormErr('Could not read your location — please allow location access.'),
+                      )
+                    }}>
+                    📍 Use my current location
+                  </button>
+                  <button type="button" className="btn-ghost" style={{ fontSize: 12 }} onClick={() => setPickerOpen(true)}>
+                    🗺 Choose on map
+                  </button>
+                  {form.latitude != null && (
+                    <span style={{ fontSize: 12, color: '#047857', fontWeight: 600 }}>
+                      ✅ Pinned ({form.latitude.toFixed(4)}, {form.longitude.toFixed(4)})
+                    </span>
+                  )}
+                </div>
               </div>
             )}
             {form.session_location === 'seller_location' && listing.address && (
@@ -309,6 +321,12 @@ export default function ListingDetail({ listing, userId, onBack, onNavigate, onL
           </div>
         </div>
       )}
+      <LocationPicker
+        open={pickerOpen}
+        initial={form.latitude != null ? { lat: form.latitude, lng: form.longitude } : null}
+        onSelect={p => setForm(f => ({ ...f, latitude: p.lat, longitude: p.lng }))}
+        onClose={() => setPickerOpen(false)}
+      />
     </AppShell>
   )
 }
