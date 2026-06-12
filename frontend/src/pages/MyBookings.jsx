@@ -150,6 +150,9 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
               const isActing  = acting[booking.booking_id]
               const statusCss = STATUS_CSS[booking.status] ?? 'pending'
               const loc       = booking.session_location?.replace(/_/g, ' ')
+              // Per-booking relationship — a user can be seller on one
+              // booking and buyer on another, regardless of current role.
+              const mineAsSeller = booking.seller_id === userId
               return (
                 <div key={booking.booking_id} style={{
                   background: '#fff', border: '1px solid #e5e7eb', borderRadius: 16,
@@ -186,9 +189,17 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
                         <span style={{ fontSize: 15, fontWeight: 700, color: '#111827' }}>
-                          {isSeller ? 'Buyer session request' : 'Session booking'}
+                          {mineAsSeller ? 'Request for your listing' : 'Your booking'}
                         </span>
                         <span className={'booking-status ' + statusCss}>{STATUS_LABEL[booking.status] ?? booking.status}</span>
+                        <span style={{
+                          fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999,
+                          background: mineAsSeller ? '#fffbeb' : '#eff6ff',
+                          color: mineAsSeller ? '#b45309' : '#1d4ed8',
+                          border: `1px solid ${mineAsSeller ? '#fde68a' : '#bfdbfe'}`,
+                        }}>
+                          {mineAsSeller ? "🛠 You're the seller" : '🛒 You booked'}
+                        </span>
                       </div>
                       <div style={{ display: 'flex', gap: 20, fontSize: 13, color: '#6b7280', flexWrap: 'wrap' }}>
                         <span>📅 {booking.slot_date}</span>
@@ -203,15 +214,15 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
 
                     {/* Actions */}
                     <div style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                      {isSeller && booking.status === 'pending_approval' && (
+                      {mineAsSeller && booking.status === 'pending_approval' && (
                         <>
                           <button className="btn-primary" style={{ fontSize: 13 }}
                             disabled={!!isActing} onClick={() => handleRespond(booking.booking_id, 'approve')}>
                             {isActing === 'approve' ? 'Approving…' : '✓ Approve'}
                           </button>
                           <button className="btn-ghost" style={{ fontSize: 13, color: '#ef4444', borderColor: '#fca5a5' }}
-                            disabled={!!isActing} onClick={() => handleRespond(booking.booking_id, 'reject')}>
-                            {isActing === 'reject' ? 'Declining…' : '✕ Decline'}
+                            disabled={!!isActing} onClick={() => handleRespond(booking.booking_id, 'decline')}>
+                            {isActing === 'decline' ? 'Declining…' : '✕ Decline'}
                           </button>
                         </>
                       )}
@@ -220,7 +231,7 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
                           💬 Chat
                         </button>
                       )}
-                      {!isSeller && booking.status === 'confirmed' && (
+                      {!mineAsSeller && booking.status === 'confirmed' && (
                         <button className="btn-ghost" style={{ fontSize: 13 }}
                           onClick={() => handlePay(booking)} disabled={isActing === 'pay'}>
                           {isActing === 'pay' ? 'Paying…' : '💳 Pay'}
