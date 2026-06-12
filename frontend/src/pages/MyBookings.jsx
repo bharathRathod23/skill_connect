@@ -5,6 +5,11 @@ import { getUserBookings, respondToBooking, initiatePayment, confirmPayment } fr
 
 const ALL_STATUSES = ['pending_approval', 'confirmed', 'completed', 'cancelled', 'rejected']
 
+const CAT_EMOJI = {
+  cooking: '🍳', fitness: '💪', beauty_salon: '💅', music_dance: '🎵',
+  academic_tutoring: '📚', photography: '📷', craft_hobby: '🎨', other: '✨',
+}
+
 const STATUS_LABEL = {
   pending_approval: 'Pending',
   confirmed:        'Confirmed',
@@ -189,7 +194,8 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
                         <span style={{ fontSize: 15, fontWeight: 700, color: '#111827' }}>
-                          {mineAsSeller ? 'Request for your listing' : 'Your booking'}
+                          {CAT_EMOJI[booking.listing_category] ?? '✨'}{' '}
+                          {booking.listing_title ?? (mineAsSeller ? 'Request for your listing' : 'Your booking')}
                         </span>
                         <span className={'booking-status ' + statusCss}>{STATUS_LABEL[booking.status] ?? booking.status}</span>
                         <span style={{

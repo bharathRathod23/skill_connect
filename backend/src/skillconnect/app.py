@@ -201,7 +201,7 @@ def create_app(
     app.include_router(build_otp_router(_sms, _otp, _users))
     app.include_router(build_users_router(_users))
     app.include_router(build_listings_router(_listings))
-    app.include_router(build_booking_router(_bookings, _availability))
+    app.include_router(build_booking_router(_bookings, _availability, _listings))
     app.include_router(build_payments_router(_payments, _gateway, _webhook_secret))
     app.include_router(build_chat_router(_chat, _bookings))
     app.include_router(build_reviews_router(_reviews, _listings))

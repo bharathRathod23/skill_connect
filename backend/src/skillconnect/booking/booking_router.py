@@ -32,6 +32,7 @@ def _normalize_time(v: str) -> str:
 from skillconnect.auth import current_user, require_owner, require_party
 from skillconnect.booking.booking_repo import AvailabilityRepo, BookingRepo
 from skillconnect.booking.models import BookingStatus, SessionLocation
+from skillconnect.listings.listing_repo import ListingRepo
 
 
 # ── request / response schemas ─────────────────────────────────────────────────
@@ -108,10 +109,12 @@ class CancelBody(BaseModel):
 
 # ── helpers ────────────────────────────────────────────────────────────────────
 
-def _booking_response(booking) -> dict:
+def _booking_response(booking, listing=None) -> dict:
     return {
         "booking_id": booking.id,
         "listing_id": booking.listing_id,
+        "listing_title": listing.title if listing else None,
+        "listing_category": listing.category if listing else None,
         "buyer_id": booking.buyer_id,
         "seller_id": booking.seller_id,
         "slot_date": booking.slot_date,
@@ -142,8 +145,15 @@ def _slot_response(slot) -> dict:
 def build_booking_router(
     booking_repo: BookingRepo,
     availability_repo: AvailabilityRepo,
+    listing_repo: ListingRepo,
 ) -> APIRouter:
     router = APIRouter(tags=["bookings"])
+
+    def _enriched(booking) -> dict:
+        """Booking response with the listing's title/category attached so
+        clients can show WHAT was booked, not just an id."""
+        listing = listing_repo.get_by_id(booking.listing_id)
+        return _booking_response(booking, listing)
 
     # ── availability ───────────────────────────────────────────────────────────
 
@@ -180,13 +190,13 @@ def build_booking_router(
             instant=body.instant,
             notes=body.notes,
         )
-        return _booking_response(booking)
+        return _enriched(booking)
 
     @router.get("/api/v1/bookings/user/{user_id}")
     def list_bookings_for_user(user_id: str, caller: str = Depends(current_user)):
         require_owner(caller, user_id, "booking list")
         bookings = booking_repo.list_by_user(user_id)
-        return {"bookings": [_booking_response(b) for b in bookings]}
+        return {"bookings": [_enriched(b) for b in bookings]}
 
     @router.get("/api/v1/bookings/{booking_id}")
     def get_booking(booking_id: str, caller: str = Depends(current_user)):
@@ -194,7 +204,7 @@ def build_booking_router(
         if booking is None:
             raise HTTPException(status_code=404, detail="Booking not found.")
         require_party(caller, booking.buyer_id, booking.seller_id, what="booking")
-        return _booking_response(booking)
+        return _enriched(booking)
 
     @router.post("/api/v1/bookings/{booking_id}/respond")
     def respond_to_booking(
@@ -213,7 +223,7 @@ def build_booking_router(
             BookingStatus.confirmed if body.action == "approve" else BookingStatus.cancelled
         )
         booking = booking_repo.update_status(booking_id, new_status)
-        return _booking_response(booking)
+        return _enriched(booking)
 
     @router.post("/api/v1/bookings/{booking_id}/cancel")
     def cancel_booking(booking_id: str, body: CancelBody, caller: str = Depends(current_user)):
@@ -228,6 +238,6 @@ def build_booking_router(
                 detail=f"Cannot cancel a booking with status '{booking.status}'.",
             )
         booking = booking_repo.cancel(booking_id, body.reason, body.cancelled_by)
-        return _booking_response(booking)
+        return _enriched(booking)
 
     return router

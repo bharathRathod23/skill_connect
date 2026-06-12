@@ -201,6 +201,9 @@ def test_instant_booking_auto_confirmed(client, seller, buyer):
     }, headers=buyer_h)
     assert r.status_code == 201
     assert r.json()["status"] == "confirmed"
+    # bookings are enriched with what was booked
+    assert r.json()["listing_title"] == "Yoga for Beginners"
+    assert r.json()["listing_category"] == "fitness"
 
 
 def test_request_booking_pending(client, seller, buyer):
