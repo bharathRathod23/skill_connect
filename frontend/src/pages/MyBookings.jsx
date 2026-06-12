@@ -94,6 +94,11 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
 
   const filtered = tab === 'all' ? bookings : bookings.filter(b => b.status === tab)
 
+  // Two sides of the marketplace, shown as separate sections:
+  // incoming = requests on listings you own; hires = sessions you booked.
+  const incoming = filtered.filter(b => b.seller_id === userId)
+  const hires    = filtered.filter(b => b.seller_id !== userId)
+
   const total     = bookings.length
   const confirmed = bookings.filter(b => b.status === 'confirmed').length
   const pending   = bookings.filter(b => b.status === 'pending_approval').length
@@ -156,8 +161,22 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
             <div className="empty-state-desc">Your booking requests will appear here.</div>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%' }}>
-            {filtered.map(booking => {
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 32, width: '100%' }}>
+            {[
+              { key: 'incoming', icon: '📥', name: 'Incoming Requests', hint: 'Bookings on your listings — you’re the seller', items: incoming },
+              { key: 'hires',    icon: '🛒', name: 'My Hires',          hint: 'Sessions you booked with other sellers',        items: hires },
+            ].filter(s => s.items.length > 0).map(section => (
+              <section key={section.key}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 16, fontWeight: 800, color: '#111827' }}>{section.icon} {section.name}</span>
+                  <span style={{
+                    fontSize: 12, fontWeight: 700, color: '#6d28d9', background: '#ede9fe',
+                    borderRadius: 999, padding: '1px 9px',
+                  }}>{section.items.length}</span>
+                  <span style={{ fontSize: 12, color: '#9ca3af' }}>{section.hint}</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%' }}>
+                  {section.items.map(booking => {
               const priceINR  = ((booking.price_paise ?? 0) / 100).toLocaleString('en-IN')
               const isActing  = acting[booking.booking_id]
               const statusCss = STATUS_CSS[booking.status] ?? 'pending'
@@ -256,7 +275,10 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
                   </div>
                 </div>
               )
-            })}
+                  })}
+                </div>
+              </section>
+            ))}
           </div>
         )}
       </div>
