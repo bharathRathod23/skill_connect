@@ -163,7 +163,7 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 32, width: '100%' }}>
             {[
-              { key: 'incoming', icon: '📥', name: 'Incoming Requests', hint: 'Bookings on your listings — you’re the seller', items: incoming },
+              { key: 'incoming', icon: '🛠', name: 'My Services', hint: 'Bookings on your listings — you’re the seller', items: incoming },
               { key: 'hires',    icon: '🛒', name: 'My Hires',          hint: 'Sessions you booked with other sellers',        items: hires },
             ].filter(s => s.items.length > 0).map(section => (
               <section key={section.key}>
