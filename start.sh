@@ -79,7 +79,7 @@ curl -s localhost:8000/health | grep -q '"ok"' || fail "Backend failed to start 
 # ── 6. frontend ──────────────────────────────────────────────────────────────
 [ -d "$FRONTEND/node_modules" ] || (say "Installing frontend dependencies…" && cd "$FRONTEND" && npm install)
 say "Starting frontend on http://localhost:5173 …"
-(cd "$FRONTEND" && exec npm run dev) >"$LOGS/frontend.log" 2>&1 &
+(cd "$FRONTEND" && exec npm run dev -- --host 0.0.0.0) >"$LOGS/frontend.log" 2>&1 &
 FRONTEND_PID=$!
 
 for i in $(seq 1 20); do
@@ -89,8 +89,14 @@ done
 
 # ── 7. ready ─────────────────────────────────────────────────────────────────
 echo
+# LAN address so others on the same network can use the app
+LAN_IP="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || true)"
+
 say "✅ SkillConnect is running"
 say "   App:      http://localhost:5173   (sandbox OTP: 654321)"
+if [ -n "$LAN_IP" ]; then
+  say "   On LAN:   http://$LAN_IP:5173   (share with people on your network)"
+fi
 say "   API:      http://localhost:8000   (docs: /docs, health: /health)"
 say "   Postgres: localhost:$DB_PORT (skillconnect/skillconnect)"
 say "   Logs:     .logs/backend.log · .logs/frontend.log"
