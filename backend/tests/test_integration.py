@@ -201,9 +201,13 @@ def test_instant_booking_auto_confirmed(client, seller, buyer):
     }, headers=buyer_h)
     assert r.status_code == 201
     assert r.json()["status"] == "confirmed"
-    # bookings are enriched with what was booked
+    # bookings are enriched with what was booked and who is on each side
     assert r.json()["listing_title"] == "Yoga for Beginners"
     assert r.json()["listing_category"] == "fitness"
+    assert r.json()["buyer_phone"].endswith("0302") and "•" in r.json()["buyer_phone"]
+    assert r.json()["seller_phone"].endswith("0301") and "•" in r.json()["seller_phone"]
+    # full numbers must never appear
+    assert "+919876500302" not in r.text and "+919876500301" not in r.text
 
 
 def test_request_booking_pending(client, seller, buyer):

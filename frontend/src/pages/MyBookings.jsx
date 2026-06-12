@@ -3,8 +3,6 @@ import { message as antMessage } from 'antd'
 import AppShell from '../components/AppShell'
 import { getUserBookings, respondToBooking, initiatePayment, confirmPayment } from '../api'
 
-const ALL_STATUSES = ['pending_approval', 'confirmed', 'completed', 'cancelled', 'rejected']
-
 const CAT_EMOJI = {
   cooking: '🍳', fitness: '💪', beauty_salon: '💅', music_dance: '🎵',
   academic_tutoring: '📚', photography: '📷', craft_hobby: '🎨', other: '✨',
@@ -34,11 +32,21 @@ const TABS = [
   { key: 'cancelled',        label: 'Cancelled' },
 ]
 
+function DetailRow({ label, children }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '10px 0', borderBottom: '1px solid #f3f4f6' }}>
+      <span style={{ fontSize: 13, color: '#6b7280', flexShrink: 0 }}>{label}</span>
+      <span style={{ fontSize: 14, color: '#111827', fontWeight: 600, textAlign: 'right', wordBreak: 'break-all' }}>{children}</span>
+    </div>
+  )
+}
+
 export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, onLogout }) {
   const [bookings, setBookings] = useState([])
   const [loading, setLoading]   = useState(true)
   const [tab, setTab]           = useState('all')
   const [acting, setActing]     = useState({})
+  const [detail, setDetail]     = useState(null)  // booking shown in the detail card
 
   useEffect(() => {
     if (!userId) return
@@ -84,7 +92,6 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
     }
   }
 
-  const isSeller = userRole === 'seller'
   const filtered = tab === 'all' ? bookings : bookings.filter(b => b.status === tab)
 
   const total     = bookings.length
@@ -159,11 +166,12 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
               // booking and buyer on another, regardless of current role.
               const mineAsSeller = booking.seller_id === userId
               return (
-                <div key={booking.booking_id} style={{
+                <div key={booking.booking_id} onClick={() => setDetail(booking)} style={{
                   background: '#fff', border: '1px solid #e5e7eb', borderRadius: 16,
                   width: '100%', boxSizing: 'border-box', overflow: 'hidden',
                   boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
                   transition: 'box-shadow 0.15s, border-color 0.15s',
+                  cursor: 'pointer',
                 }}
                   onMouseEnter={e => { e.currentTarget.style.boxShadow='0 4px 16px rgba(109,40,217,0.1)'; e.currentTarget.style.borderColor='#c4b5fd' }}
                   onMouseLeave={e => { e.currentTarget.style.boxShadow='0 1px 4px rgba(0,0,0,0.04)'; e.currentTarget.style.borderColor='#e5e7eb' }}
@@ -218,8 +226,9 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
                       </div>
                     </div>
 
-                    {/* Actions */}
-                    <div style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {/* Actions (clicks here must not open the detail card) */}
+                    <div onClick={e => e.stopPropagation()}
+                      style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                       {mineAsSeller && booking.status === 'pending_approval' && (
                         <>
                           <button className="btn-primary" style={{ fontSize: 13 }}
@@ -251,6 +260,85 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
           </div>
         )}
       </div>
+
+      {/* Booking detail card */}
+      {detail && (() => {
+        const mineAsSeller = detail.seller_id === userId
+        const counterpartLabel = mineAsSeller ? 'Booked by' : 'Seller'
+        const counterpartPhone = mineAsSeller ? detail.buyer_phone : detail.seller_phone
+        const isActing = acting[detail.booking_id]
+        return (
+          <div onClick={() => setDetail(null)} style={{
+            position: 'fixed', inset: 0, background: 'rgba(17,24,39,0.55)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20,
+          }}>
+            <div onClick={e => e.stopPropagation()} style={{
+              background: '#fff', borderRadius: 20, padding: '28px 32px',
+              width: '100%', maxWidth: 480, boxShadow: '0 24px 64px rgba(0,0,0,0.25)',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
+                <div style={{ fontSize: 19, fontWeight: 800, color: '#111827' }}>
+                  {CAT_EMOJI[detail.listing_category] ?? '✨'} {detail.listing_title ?? 'Booking'}
+                </div>
+                <button onClick={() => setDetail(null)} style={{
+                  border: 'none', background: '#f3f4f6', borderRadius: 8, width: 30, height: 30,
+                  cursor: 'pointer', fontSize: 14, color: '#6b7280',
+                }}>✕</button>
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+                <span className={'booking-status ' + (STATUS_CSS[detail.status] ?? 'pending')}>
+                  {STATUS_LABEL[detail.status] ?? detail.status}
+                </span>
+                <span style={{
+                  fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999,
+                  background: mineAsSeller ? '#fffbeb' : '#eff6ff',
+                  color: mineAsSeller ? '#b45309' : '#1d4ed8',
+                  border: `1px solid ${mineAsSeller ? '#fde68a' : '#bfdbfe'}`,
+                  alignSelf: 'center',
+                }}>
+                  {mineAsSeller ? "🛠 You're the seller" : '🛒 You booked'}
+                </span>
+              </div>
+
+              <DetailRow label={counterpartLabel}>📱 {counterpartPhone ?? 'Unknown'}</DetailRow>
+              <DetailRow label="Date">{detail.slot_date}</DetailRow>
+              <DetailRow label="Time">{detail.slot_time?.slice(0, 5)} · {detail.duration_minutes} min</DetailRow>
+              <DetailRow label="Location">{detail.session_location?.replace(/_/g, ' ')}</DetailRow>
+              <DetailRow label="Price">₹{((detail.price_paise ?? 0) / 100).toLocaleString('en-IN')}</DetailRow>
+              {detail.notes && <DetailRow label="Notes">“{detail.notes}”</DetailRow>}
+              {detail.cancellation_reason && <DetailRow label="Cancellation reason">{detail.cancellation_reason}</DetailRow>}
+              <DetailRow label="Booking ID">{detail.booking_id}</DetailRow>
+
+              <div style={{ display: 'flex', gap: 8, marginTop: 20, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                {mineAsSeller && detail.status === 'pending_approval' && (
+                  <>
+                    <button className="btn-primary" style={{ fontSize: 13 }} disabled={!!isActing}
+                      onClick={() => { handleRespond(detail.booking_id, 'approve'); setDetail(null) }}>
+                      ✓ Approve
+                    </button>
+                    <button className="btn-ghost" style={{ fontSize: 13, color: '#ef4444', borderColor: '#fca5a5' }}
+                      disabled={!!isActing}
+                      onClick={() => { handleRespond(detail.booking_id, 'decline'); setDetail(null) }}>
+                      ✕ Decline
+                    </button>
+                  </>
+                )}
+                {detail.status === 'confirmed' && (
+                  <button className="btn-outline" style={{ fontSize: 13 }} onClick={() => onOpenChat(detail)}>
+                    💬 Chat
+                  </button>
+                )}
+                {!mineAsSeller && detail.status === 'confirmed' && (
+                  <button className="btn-ghost" style={{ fontSize: 13 }} disabled={isActing === 'pay'}
+                    onClick={() => { handlePay(detail); setDetail(null) }}>
+                    💳 Pay
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
     </AppShell>
   )
 }

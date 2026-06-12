@@ -33,6 +33,14 @@ from skillconnect.auth import current_user, require_owner, require_party
 from skillconnect.booking.booking_repo import AvailabilityRepo, BookingRepo
 from skillconnect.booking.models import BookingStatus, SessionLocation
 from skillconnect.listings.listing_repo import ListingRepo
+from skillconnect.onboarding.user_repo import UserRepo
+
+
+def _mask_phone(phone: str | None) -> str | None:
+    """+919876543210 -> +91••••••3210 — enough to recognize, not to dial."""
+    if not phone or len(phone) < 7:
+        return phone
+    return f"{phone[:3]}{'•' * (len(phone) - 7)}{phone[-4:]}"
 
 
 # ── request / response schemas ─────────────────────────────────────────────────
@@ -109,12 +117,14 @@ class CancelBody(BaseModel):
 
 # ── helpers ────────────────────────────────────────────────────────────────────
 
-def _booking_response(booking, listing=None) -> dict:
+def _booking_response(booking, listing=None, buyer=None, seller=None) -> dict:
     return {
         "booking_id": booking.id,
         "listing_id": booking.listing_id,
         "listing_title": listing.title if listing else None,
         "listing_category": listing.category if listing else None,
+        "buyer_phone": _mask_phone(buyer.mobile_e164) if buyer else None,
+        "seller_phone": _mask_phone(seller.mobile_e164) if seller else None,
         "buyer_id": booking.buyer_id,
         "seller_id": booking.seller_id,
         "slot_date": booking.slot_date,
@@ -146,14 +156,19 @@ def build_booking_router(
     booking_repo: BookingRepo,
     availability_repo: AvailabilityRepo,
     listing_repo: ListingRepo,
+    user_repo: UserRepo,
 ) -> APIRouter:
     router = APIRouter(tags=["bookings"])
 
     def _enriched(booking) -> dict:
-        """Booking response with the listing's title/category attached so
-        clients can show WHAT was booked, not just an id."""
+        """Booking response with the listing (what was booked) and the
+        parties' masked phones (who's on each side) attached. Booking
+        endpoints are restricted to the booking's parties, so this never
+        leaks to strangers."""
         listing = listing_repo.get_by_id(booking.listing_id)
-        return _booking_response(booking, listing)
+        buyer = user_repo.get_by_id(booking.buyer_id)
+        seller = user_repo.get_by_id(booking.seller_id)
+        return _booking_response(booking, listing, buyer, seller)
 
     # ── availability ───────────────────────────────────────────────────────────
 
