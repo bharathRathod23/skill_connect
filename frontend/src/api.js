@@ -83,7 +83,17 @@ async function request(method, path, body) {
   }
 
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw { status: res.status, detail: data.detail ?? JSON.stringify(data) }
+  if (!res.ok) {
+    const fallback = `Request failed (HTTP ${res.status}). Please try again.`
+    let detail = data.detail ?? fallback
+    if (typeof detail !== 'string') {
+      // FastAPI validation errors are arrays of {loc, msg, ...}
+      detail = Array.isArray(detail)
+        ? detail.map(d => d.msg ?? JSON.stringify(d)).join('; ')
+        : fallback
+    }
+    throw { status: res.status, detail }
+  }
   return data
 }
 

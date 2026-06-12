@@ -13,10 +13,21 @@ POST /api/v1/bookings/{booking_id}/cancel         — cancel a booking
 """
 from __future__ import annotations
 
+import re
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
+
+# "HH:MM" with optional ":SS" suffix (browsers' <input type="time"> may emit
+# seconds); normalized to "HH:MM" which is what the schema stores.
+_TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$")
+
+
+def _normalize_time(v: str) -> str:
+    if not _TIME_RE.match(v):
+        raise ValueError("time must be HH:MM (24h)")
+    return v[:5]
 
 from skillconnect.auth import current_user, require_owner, require_party
 from skillconnect.booking.booking_repo import AvailabilityRepo, BookingRepo
@@ -36,6 +47,11 @@ class SlotBody(BaseModel):
         if v not in range(7):
             raise ValueError("weekday must be 0–6")
         return v
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def valid_times(cls, v: str) -> str:
+        return _normalize_time(v)
 
 
 class SetAvailabilityBody(BaseModel):
@@ -66,6 +82,18 @@ class CreateBookingBody(BaseModel):
     def positive_price(cls, v: int) -> int:
         if v <= 0:
             raise ValueError("price_paise must be > 0")
+        return v
+
+    @field_validator("slot_time")
+    @classmethod
+    def valid_slot_time(cls, v: str) -> str:
+        return _normalize_time(v)
+
+    @field_validator("slot_date")
+    @classmethod
+    def valid_slot_date(cls, v: str) -> str:
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", v):
+            raise ValueError("slot_date must be YYYY-MM-DD")
         return v
 
 

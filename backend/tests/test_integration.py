@@ -250,6 +250,35 @@ def test_cancel_booking(client, seller, buyer):
     assert r.json()["status"] == "cancelled"
 
 
+def test_booking_time_with_seconds_normalized(client, seller, buyer):
+    """Browsers' <input type=time> may emit HH:MM:SS; the API must accept it
+    and store HH:MM (the schema's 5-char contract)."""
+    lid = make_listing(client, seller)
+    buyer_id, buyer_h = buyer
+    seller_id, _ = seller
+    r = client.post("/api/v1/bookings", json={
+        "listing_id": lid, "buyer_id": buyer_id, "seller_id": seller_id,
+        "slot_date": "2026-09-21", "slot_time": "15:42:00",
+        "duration_minutes": 60, "price_paise": 80000,
+        "session_location": "buyer_home", "instant": True, "notes": "",
+    }, headers=buyer_h)
+    assert r.status_code == 201
+    assert r.json()["slot_time"] == "15:42"
+
+
+def test_booking_garbage_time_rejected(client, seller, buyer):
+    lid = make_listing(client, seller)
+    buyer_id, buyer_h = buyer
+    seller_id, _ = seller
+    r = client.post("/api/v1/bookings", json={
+        "listing_id": lid, "buyer_id": buyer_id, "seller_id": seller_id,
+        "slot_date": "2026-09-21", "slot_time": "25:99",
+        "duration_minutes": 60, "price_paise": 80000,
+        "session_location": "buyer_home", "instant": True, "notes": "",
+    }, headers=buyer_h)
+    assert r.status_code == 422
+
+
 def test_user_bookings(client, seller, buyer):
     lid = make_listing(client, seller)
     make_booking(client, lid, buyer, seller)
