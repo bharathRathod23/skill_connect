@@ -37,15 +37,18 @@ export default function App() {
   const [userRole,        setUserRole]        = useState(hasSession ? saved.role : null)
   const [selectedListing, setSelectedListing] = useState(null)
   const [selectedBooking, setSelectedBooking] = useState(null)
+  const [sessionNotice,   setSessionNotice]   = useState('')
 
   function handleVerified(uid, role) {
+    setSessionNotice('')
     setUserId(uid)
     setUserRole(role)
     setScreen(role === 'seller' ? 'my-listings' : 'search')
   }
 
-  function handleLogout() {
+  function handleLogout(notice = '') {
     clearSession()
+    setSessionNotice(typeof notice === 'string' ? notice : '')
     setPhone('')
     setUserId(null)
     setUserRole(null)
@@ -55,10 +58,12 @@ export default function App() {
   }
 
   // The API layer fires this when a request returns 401 (expired/invalid
-  // session) — drop back to the login screen.
+  // session) — drop back to the login screen and explain why.
   useEffect(() => {
-    window.addEventListener('sc:unauthorized', handleLogout)
-    return () => window.removeEventListener('sc:unauthorized', handleLogout)
+    const onUnauthorized = () =>
+      handleLogout('Your session has expired. Please sign in again.')
+    window.addEventListener('sc:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('sc:unauthorized', onUnauthorized)
   }, [])
 
   function handleViewListing(listing) {
@@ -82,7 +87,7 @@ export default function App() {
     <ConfigProvider theme={theme}>
 
       {screen === 'phone' && (
-        <PhoneEntry onSent={p => { setPhone(p); setScreen('otp') }} />
+        <PhoneEntry notice={sessionNotice} onSent={p => { setPhone(p); setScreen('otp') }} />
       )}
 
       {screen === 'otp' && (

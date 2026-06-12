@@ -5,7 +5,7 @@ import { requestOtp } from '../api'
 
 const { Title, Text } = Typography
 
-export default function PhoneEntry({ onSent }) {
+export default function PhoneEntry({ onSent, notice = '' }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [form] = Form.useForm()
@@ -43,6 +43,15 @@ export default function PhoneEntry({ onSent }) {
         <div className="form-box">
           <Title level={3} className="form-title">Sign in</Title>
           <Text className="form-subtitle">Enter your mobile number to receive an OTP</Text>
+
+          {notice && (
+            <Alert
+              message={notice}
+              type="warning"
+              showIcon
+              style={{ borderRadius: 8, marginBottom: 16, marginTop: 8 }}
+            />
+          )}
 
           <Form form={form} layout="vertical" onFinish={onFinish} requiredMark={false}>
             <Form.Item
