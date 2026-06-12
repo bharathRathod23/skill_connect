@@ -37,7 +37,14 @@ from skillconnect.listings.listing_repo import InMemoryListingRepo, ListingRepo
 from skillconnect.listings.listings_router import build_listings_router
 from skillconnect.onboarding.auth_router import build_otp_router
 from skillconnect.onboarding.otp_store import InMemoryOTPStore, OTPStore
-from skillconnect.onboarding.sms import FakeSMSGateway, RealSMSGateway, SMSGateway
+from skillconnect.onboarding.postgres_otp_store import PostgresOTPStore
+from skillconnect.onboarding.sms import (
+    FakeSMSGateway,
+    MSG91SMSGateway,
+    RealSMSGateway,
+    SMSGateway,
+    TwilioSMSGateway,
+)
 from skillconnect.onboarding.postgres_repo import PostgresUserRepo
 from skillconnect.onboarding.user_repo import InMemoryUserRepo, UserRepo
 from skillconnect.onboarding.users_router import build_users_router
@@ -74,6 +81,33 @@ from skillconnect.trust.trust_repo import InMemoryTrustRepo, TrustRepo
 from skillconnect.trust.trust_router import build_trust_router
 from skillconnect.revenue.revenue_repo import InMemoryRevenueRepo, RevenueRepo
 from skillconnect.revenue.revenue_router import build_revenue_router
+
+
+def _default_sms_gateway() -> SMSGateway:
+    """Select the SMS provider from SKILLCONNECT_SMS_BACKEND
+    (fake | msg91 | twilio). Fails fast on missing credentials."""
+    backend = os.getenv("SKILLCONNECT_SMS_BACKEND", "")
+    if backend == "fake":
+        return FakeSMSGateway()
+    if backend == "msg91":
+        auth_key = os.getenv("MSG91_AUTH_KEY", "")
+        template_id = os.getenv("MSG91_TEMPLATE_ID", "")
+        if not auth_key or not template_id:
+            raise RuntimeError(
+                "SKILLCONNECT_SMS_BACKEND=msg91 requires MSG91_AUTH_KEY and MSG91_TEMPLATE_ID."
+            )
+        return MSG91SMSGateway(auth_key=auth_key, template_id=template_id)
+    if backend == "twilio":
+        sid = os.getenv("TWILIO_ACCOUNT_SID", "")
+        token = os.getenv("TWILIO_AUTH_TOKEN", "")
+        from_number = os.getenv("TWILIO_FROM_NUMBER", "")
+        if not sid or not token or not from_number:
+            raise RuntimeError(
+                "SKILLCONNECT_SMS_BACKEND=twilio requires TWILIO_ACCOUNT_SID, "
+                "TWILIO_AUTH_TOKEN and TWILIO_FROM_NUMBER."
+            )
+        return TwilioSMSGateway(account_sid=sid, auth_token=token, from_number=from_number)
+    return RealSMSGateway()  # unconfigured: fails loudly on first use
 
 
 def _default_payment_gateway() -> PaymentGateway:
@@ -118,11 +152,7 @@ def create_app(
     app.add_middleware(RequestLoggingMiddleware)
 
     if sms_gateway is None:
-        sms_gateway = (
-            FakeSMSGateway()
-            if os.getenv("SKILLCONNECT_SMS_BACKEND") == "fake"
-            else RealSMSGateway()
-        )
+        sms_gateway = _default_sms_gateway()
     _sms = sms_gateway
 
     # Storage backend: Postgres when SKILLCONNECT_DATABASE_URL is set
@@ -166,7 +196,14 @@ def create_app(
             return postgres_cls(_engine)
         return inmemory_cls()
 
-    _otp = otp_store if otp_store is not None else InMemoryOTPStore()
+    if otp_store is not None:
+        _otp = otp_store
+    elif _engine is not None:
+        # Durable codes + rate limits (multi-instance safe). Sandbox mode
+        # (fake SMS) keeps the fixed sandbox code for predictable local login.
+        _otp = PostgresOTPStore(_engine, sandbox=isinstance(_sms, FakeSMSGateway))
+    else:
+        _otp = InMemoryOTPStore()
     _users = _pick(user_repo, PostgresUserRepo, InMemoryUserRepo)
     _listings = _pick(listing_repo, PostgresListingRepo, InMemoryListingRepo)
     _bookings = _pick(booking_repo, PostgresBookingRepo, InMemoryBookingRepo)

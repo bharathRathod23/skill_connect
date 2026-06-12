@@ -42,7 +42,7 @@ def pg_engine():
 _ALL_TABLES = (
     "users, listings, listing_photos, bookings, availability_slots, "
     "availability_blocked_dates, payments, gst_invoices, messages, reviews, "
-    "reports, strikes, disputes, subscriptions"
+    "reports, strikes, disputes, subscriptions, otp_codes, otp_requests"
 )
 
 

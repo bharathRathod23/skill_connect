@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, field_validator
 
 from skillconnect.onboarding.otp_store import OTPStore
-from skillconnect.onboarding.sms import SMSGateway
+from skillconnect.onboarding.sms import SMSDeliveryError, SMSGateway
 from skillconnect.onboarding.user_repo import UserRepo
 
 # India mobile E.164: +91 followed by 10 digits starting with 6–9
@@ -69,7 +69,15 @@ def build_otp_router(
                 detail="Rate limit exceeded: maximum 5 OTP requests per 10 minutes per number.",
             )
         otp = otp_store.generate_and_store(body.phone)
-        sms_gateway.send_otp(body.phone, otp)
+        try:
+            sms_gateway.send_otp(body.phone, otp)
+        except SMSDeliveryError:
+            raise HTTPException(
+                status_code=502,
+                detail="Could not send the OTP right now. Please try again in a moment.",
+            )
+        except NotImplementedError:
+            raise HTTPException(status_code=503, detail="SMS service is not configured.")
         return {"message": "OTP sent"}
 
     @router.post("/verify")
