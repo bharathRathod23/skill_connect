@@ -1,0 +1,635 @@
+{
+  "info": {
+    "name": "SKILL_CONNECT",
+    "description": "Complete API collection for SkillConnect — a two-sided marketplace for skill sessions.",
+    "_postman_id": "skill-connect-v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://skillconnect-alb-912230303.ap-south-1.elb.amazonaws.com", "type": "string" },
+    { "key": "token", "value": "", "type": "string", "description": "Set after calling Verify OTP" },
+    { "key": "user_id", "value": "", "type": "string" },
+    { "key": "listing_id", "value": "", "type": "string" },
+    { "key": "booking_id", "value": "", "type": "string" },
+    { "key": "payment_id", "value": "", "type": "string" },
+    { "key": "review_id", "value": "", "type": "string" },
+    { "key": "dispute_id", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "🔐 Auth",
+      "item": [
+        {
+          "name": "Request OTP",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/v1/auth/otp/request", "host": ["{{base_url}}"], "path": ["api", "v1", "auth", "otp", "request"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+919876543210\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify OTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.session_token) {",
+                  "  pm.collectionVariables.set('token', json.session_token);",
+                  "  pm.collectionVariables.set('user_id', json.user_id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/v1/auth/otp/verify", "host": ["{{base_url}}"], "path": ["api", "v1", "auth", "otp", "verify"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+919876543210\",\n  \"otp\": \"654321\",\n  \"role\": \"seller\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "👤 Users",
+      "item": [
+        {
+          "name": "Get User",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/users/{{user_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "users", "{{user_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Role",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/users/{{user_id}}/role", "host": ["{{base_url}}"], "path": ["api", "v1", "users", "{{user_id}}", "role"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"buyer\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "📋 Listings",
+      "item": [
+        {
+          "name": "Get Categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/listings/categories", "host": ["{{base_url}}"], "path": ["api", "v1", "listings", "categories"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Search Listings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/listings/search?keyword=guitar&category=music_dance&city=Mumbai&max_price_paise=50000&limit=20&offset=0",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "listings", "search"],
+              "query": [
+                { "key": "keyword", "value": "guitar", "description": "Search keyword" },
+                { "key": "category", "value": "music_dance", "description": "cooking | fitness | beauty_salon | music_dance | academic_tutoring | photography | craft_hobby | other" },
+                { "key": "city", "value": "Mumbai" },
+                { "key": "max_price_paise", "value": "50000", "description": "Max price in paise (₹500 = 50000)" },
+                { "key": "min_rating", "value": "", "disabled": true },
+                { "key": "limit", "value": "20" },
+                { "key": "offset", "value": "0" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Seller Listings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/listings/seller/{{user_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "listings", "seller", "{{user_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.listing_id) pm.collectionVariables.set('listing_id', json.listing_id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/listings", "host": ["{{base_url}}"], "path": ["api", "v1", "listings"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seller_id\": \"{{user_id}}\",\n  \"title\": \"Guitar Lessons for Beginners\",\n  \"description\": \"Learn basic chords and strumming in 60 mins.\",\n  \"category\": \"music_dance\",\n  \"duration_minutes\": 60,\n  \"price_paise\": 50000,\n  \"location_type\": \"online\",\n  \"city\": \"Mumbai\",\n  \"address\": \"\",\n  \"languages\": [\"English\", \"Hindi\"]\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Listing",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/listings/{{listing_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "listings", "{{listing_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Listing",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/listings/{{listing_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "listings", "{{listing_id}}"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Advanced Guitar Lessons\",\n  \"price_paise\": 75000\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Listing",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/listings/{{listing_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "listings", "{{listing_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Add Photo",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/listings/{{listing_id}}/photos", "host": ["{{base_url}}"], "path": ["api", "v1", "listings", "{{listing_id}}", "photos"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://example.com/photo.jpg\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "📅 Availability",
+      "item": [
+        {
+          "name": "Set Availability",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/availability/{{user_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "availability", "{{user_id}}"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slots\": [\n    { \"weekday\": 1, \"start_time\": \"09:00\", \"end_time\": \"12:00\" },\n    { \"weekday\": 3, \"start_time\": \"14:00\", \"end_time\": \"18:00\" },\n    { \"weekday\": 6, \"start_time\": \"10:00\", \"end_time\": \"16:00\" }\n  ]\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Availability",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/availability/{{user_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "availability", "{{user_id}}"] }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "📦 Bookings",
+      "item": [
+        {
+          "name": "Create Booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.booking_id) pm.collectionVariables.set('booking_id', json.booking_id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/bookings", "host": ["{{base_url}}"], "path": ["api", "v1", "bookings"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"listing_id\": \"{{listing_id}}\",\n  \"buyer_id\": \"{{user_id}}\",\n  \"seller_id\": \"<seller_user_id>\",\n  \"slot_date\": \"2026-08-15\",\n  \"slot_time\": \"10:00\",\n  \"duration_minutes\": 60,\n  \"price_paise\": 50000,\n  \"session_location\": \"online\",\n  \"instant\": false,\n  \"notes\": \"Please bring your guitar\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Booking",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/bookings/{{booking_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "bookings", "{{booking_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "List My Bookings",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/bookings/user/{{user_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "bookings", "user", "{{user_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Respond to Booking (Seller)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/bookings/{{booking_id}}/respond", "host": ["{{base_url}}"], "path": ["api", "v1", "bookings", "{{booking_id}}", "respond"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"approve\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "action: approve | decline"
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel Booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/bookings/{{booking_id}}/cancel", "host": ["{{base_url}}"], "path": ["api", "v1", "bookings", "{{booking_id}}", "cancel"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cancelled_by\": \"{{user_id}}\",\n  \"reason\": \"Schedule conflict\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "💳 Payments",
+      "item": [
+        {
+          "name": "Initiate Payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.payment_id) pm.collectionVariables.set('payment_id', json.payment_id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/payments/initiate", "host": ["{{base_url}}"], "path": ["api", "v1", "payments", "initiate"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"booking_id\": \"{{booking_id}}\",\n  \"buyer_id\": \"{{user_id}}\",\n  \"seller_id\": \"<seller_user_id>\",\n  \"amount_paise\": 50000,\n  \"method\": \"upi\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "method: upi | card | netbanking | wallet"
+          },
+          "response": []
+        },
+        {
+          "name": "Confirm Payment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/payments/{{payment_id}}/confirm", "host": ["{{base_url}}"], "path": ["api", "v1", "payments", "{{payment_id}}", "confirm"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Release Payment to Seller",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/payments/{{payment_id}}/release", "host": ["{{base_url}}"], "path": ["api", "v1", "payments", "{{payment_id}}", "release"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Refund Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/payments/refund", "host": ["{{base_url}}"], "path": ["api", "v1", "payments", "refund"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payment_id\": \"{{payment_id}}\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Payment",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/payments/{{payment_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "payments", "{{payment_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Payment by Booking",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/payments/booking/{{booking_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "payments", "booking", "{{booking_id}}"] }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "💬 Chat",
+      "item": [
+        {
+          "name": "Get Messages",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/chat/{{booking_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "chat", "{{booking_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Send Message",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/chat/{{booking_id}}/messages", "host": ["{{base_url}}"], "path": ["api", "v1", "chat", "{{booking_id}}", "messages"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sender_id\": \"{{user_id}}\",\n  \"text\": \"Hi, looking forward to the session!\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "⭐ Reviews",
+      "item": [
+        {
+          "name": "Submit Review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.review_id) pm.collectionVariables.set('review_id', json.review_id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/reviews", "host": ["{{base_url}}"], "path": ["api", "v1", "reviews"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"booking_id\": \"{{booking_id}}\",\n  \"listing_id\": \"{{listing_id}}\",\n  \"reviewer_id\": \"{{user_id}}\",\n  \"reviewee_id\": \"<seller_user_id>\",\n  \"rating\": 5,\n  \"text\": \"Fantastic session, learned a lot!\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Reviews for Listing",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/reviews/listing/{{listing_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "reviews", "listing", "{{listing_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Reviews for Booking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/reviews/booking/{{booking_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "reviews", "booking", "{{booking_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Flag Review",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/reviews/{{review_id}}/flag", "host": ["{{base_url}}"], "path": ["api", "v1", "reviews", "{{review_id}}", "flag"] }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "🛡️ Trust & Safety",
+      "item": [
+        {
+          "name": "File Report",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/reports", "host": ["{{base_url}}"], "path": ["api", "v1", "reports"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reporter_id\": \"{{user_id}}\",\n  \"reported_id\": \"<reported_user_id>\",\n  \"reason\": \"inappropriate_behaviour\",\n  \"details\": \"User was rude during the session.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "reason: inappropriate_behaviour | no_show | fake_listing | fraud | other"
+          },
+          "response": []
+        },
+        {
+          "name": "Open Dispute",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.dispute_id) pm.collectionVariables.set('dispute_id', json.dispute_id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/disputes", "host": ["{{base_url}}"], "path": ["api", "v1", "disputes"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"booking_id\": \"{{booking_id}}\",\n  \"raised_by\": \"{{user_id}}\",\n  \"description\": \"Seller did not show up for the session.\",\n  \"evidence_urls\": []\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Dispute",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/disputes/{{dispute_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "disputes", "{{dispute_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Add Strike (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Admin-Key", "value": "<your_admin_api_key>" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/api/v1/strikes", "host": ["{{base_url}}"], "path": ["api", "v1", "strikes"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"<user_id>\",\n  \"reason\": \"no_show\",\n  \"note\": \"Seller did not attend 3 consecutive sessions.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "reason: no_show | fraud | abuse | fake_listing | other"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Strikes for User",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/strikes/{{user_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "strikes", "{{user_id}}"] }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "💰 Revenue",
+      "item": [
+        {
+          "name": "Get Subscription",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/revenue/subscription/{{user_id}}", "host": ["{{base_url}}"], "path": ["api", "v1", "revenue", "subscription", "{{user_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Upgrade to Pro",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/revenue/subscription/{{user_id}}/upgrade", "host": ["{{base_url}}"], "path": ["api", "v1", "revenue", "subscription", "{{user_id}}", "upgrade"] }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "🏥 Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/health", "host": ["{{base_url}}"], "path": ["health"] }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

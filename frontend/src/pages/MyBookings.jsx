@@ -235,6 +235,10 @@ export default function MyBookings({ userId, userRole, onOpenChat, onNavigate, o
                           {mineAsSeller ? "🛠 You're the seller" : '🛒 You booked'}
                         </span>
                       </div>
+                      <div style={{ fontSize: 12, color: '#374151', marginBottom: 4 }}>
+                        👤 <strong>{mineAsSeller ? 'Buyer' : 'Seller'}:</strong>{' '}
+                        <span style={{ fontWeight: 600 }}>{(mineAsSeller ? booking.buyer_phone : booking.seller_phone) ?? '—'}</span>
+                      </div>
                       <div style={{ display: 'flex', gap: 20, fontSize: 13, color: '#6b7280', flexWrap: 'wrap' }}>
                         <span>📅 {booking.slot_date}</span>
                         <span>⏰ {booking.slot_time?.slice(0, 5)}</span>

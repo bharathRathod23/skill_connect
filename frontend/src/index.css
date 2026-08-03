@@ -1,16 +1,49 @@
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-html, body {
-  width: 100%;
-  min-height: 100vh;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: #f0f2f5;
-  overflow-x: hidden;
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+  body {
+    @apply font-sans text-gray-900 bg-gray-50;
+    margin: 0;
+  }
+
+  input, textarea, select, button {
+    @apply font-sans;
+  }
 }
 
-#root {
-  width: 100%;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+@layer components {
+  /* ── Skeleton shimmer ────────────────────────────── */
+  .skeleton {
+    @apply bg-gray-200 rounded-lg;
+    background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 50%, #e5e7eb 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+  }
+
+  /* ── OTP input ───────────────────────────────────── */
+  .otp-cell {
+    @apply w-11 h-12 text-center text-xl font-bold border-2 border-gray-200 rounded-xl
+           bg-gray-50 outline-none transition-all duration-150 text-gray-900;
+    caret-color: #6d28d9;
+  }
+  .otp-cell:focus {
+    @apply border-brand-700 bg-white;
+    box-shadow: 0 0 0 3px rgba(109,40,217,0.1);
+  }
+  .otp-cell.filled {
+    @apply border-brand-600 bg-brand-50;
+  }
+}
+
+@layer utilities {
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 }

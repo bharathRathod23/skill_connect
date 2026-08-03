@@ -767,3 +767,283 @@
   font-size: 15px;
   font-weight: 600;
 }
+
+/* ══════════════════════════════════════════════════
+   MOBILE RESPONSIVE — ≤768px
+   ══════════════════════════════════════════════════ */
+
+@media (max-width: 768px) {
+
+  /* Hide sidebar on mobile */
+  .sidebar {
+    display: none;
+  }
+
+  /* Main content takes full width */
+  .main-content {
+    margin-left: 0;
+    width: 100vw;
+    padding-bottom: 72px; /* space for bottom nav */
+  }
+
+  /* Tighter page header */
+  .page-header {
+    padding: 0 16px;
+    height: 56px;
+  }
+
+  /* Tighter page body */
+  .page-body {
+    padding: 16px 16px 32px;
+  }
+
+  /* Single column listing grid */
+  .listing-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Stack booking cards vertically */
+  .booking-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px;
+  }
+
+  /* Stats — 2 col on mobile */
+  .stats-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Auth layout — stack vertically */
+  .auth-layout {
+    flex-direction: column;
+  }
+  .brand-panel {
+    flex: none;
+    padding: 28px 20px;
+    min-height: auto;
+  }
+  .brand-headline { font-size: 22px; }
+  .brand-features { display: none; }
+
+  /* Chat — hide info panel on mobile */
+  .chat-info-panel {
+    display: none;
+  }
+  .chat-messages {
+    padding: 16px;
+  }
+  .chat-input-bar {
+    padding: 12px 16px;
+  }
+
+  /* Form rows — single column */
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+  .form-card {
+    padding: 20px 16px;
+  }
+}
+
+/* ── Listing detail page ───────────────────── */
+.detail-hero {
+  background: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%);
+  border-radius: 20px;
+  padding: 48px 40px;
+  margin-bottom: 32px;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+.detail-hero-emoji { font-size: 100px; line-height: 1; flex-shrink: 0; }
+.detail-hero-info  { flex: 1; min-width: 0; }
+.detail-hero-price { text-align: right; flex-shrink: 0; }
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 28px;
+  align-items: start;
+}
+
+@media (max-width: 768px) {
+  .detail-hero {
+    padding: 24px 16px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .detail-hero-emoji { font-size: 56px; }
+  .detail-hero-price {
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Move sticky card above content on mobile */
+  .detail-grid-sidebar {
+    order: -1;
+    position: static !important;
+  }
+}
+
+/* ── Listing row card (MyListings) ─────────── */
+.listing-row-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+  overflow: hidden;
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+.listing-row-card:hover {
+  box-shadow: 0 4px 16px rgba(109,40,217,0.12);
+  border-color: #c4b5fd;
+}
+
+.listing-row-price-panel {
+  flex-shrink: 0;
+  width: 200px;
+  padding: 18px 22px;
+  border-left: 1px solid #f3f4f6;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.tips-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  width: 100%;
+  margin-top: 28px;
+}
+
+@media (max-width: 768px) {
+  .listing-row-card {
+    flex-direction: column;
+  }
+  .listing-row-price-panel {
+    width: 100%;
+    border-left: none;
+    border-top: 1px solid #f3f4f6;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+  }
+  .tips-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── CreateListing two-column form layout ── */
+.create-listing-form {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 24px;
+  align-items: start;
+  width: 100%;
+}
+
+.create-listing-sidebar {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.create-listing-success-tips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 768px) {
+  .create-listing-form {
+    grid-template-columns: 1fr;
+  }
+  .create-listing-sidebar {
+    position: static;
+    order: -1; /* show preview above form on mobile */
+  }
+  .create-listing-success-tips {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Bottom Navigation Bar (mobile only) ── */
+.bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 64px;
+    background: #1a1049;
+    border-top: 1px solid rgba(255,255,255,0.1);
+    z-index: 200;
+    align-items: stretch;
+  }
+
+  .bottom-nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.15s;
+    padding: 0;
+  }
+
+  .bottom-nav-item .nav-icon {
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .bottom-nav-item.active {
+    color: #a78bfa;
+  }
+
+  .bottom-nav-item:active {
+    opacity: 0.7;
+  }
+
+  /* Logout button in bottom nav */
+  .bottom-nav-logout {
+    flex: 0 0 52px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: 10px;
+    cursor: pointer;
+    padding: 0;
+    border-left: 1px solid rgba(255,255,255,0.08);
+  }
+}

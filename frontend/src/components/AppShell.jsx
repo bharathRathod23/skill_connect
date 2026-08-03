@@ -2,7 +2,6 @@ import React from 'react'
 
 const SELLER_NAV = [
   { key: 'my-listings',    icon: '📋', label: 'My Listings' },
-  { key: 'create-listing', icon: '➕', label: 'Create Listing' },
   { key: 'my-bookings',    icon: '📅', label: 'My Bookings' },
   { key: 'search',         icon: '🔍', label: 'Browse Skills' },
 ]
